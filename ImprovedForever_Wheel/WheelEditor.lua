@@ -426,6 +426,8 @@ function W:Build(parent)
         row:SetPoint("RIGHT", filters, "RIGHT", 0, 0)
         row:SetHeight(44)
         row.slot = i
+        -- (only a checkbox on the right: the name gets the room a wide control would take)
+        row.name:SetPoint("RIGHT", row, "RIGHT", -48, 0)
         row.name:SetText(kind.label)
         row.line:SetText("")
         filters.rows[i] = row

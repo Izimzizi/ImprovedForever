@@ -1,4 +1,11 @@
 {
+ "100004180": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-auction",
+  "seen": 100082485,
+  "status": "noted"
+ },
  "100004515": {
   "date": "2026-11-28",
   "note": "answered, Immersion 0.15.0",
@@ -41,11 +48,39 @@
   "seen": 100026779,
   "status": "resolved"
  },
+ "100011113": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-immersion",
+  "seen": 100082481,
+  "status": "noted"
+ },
+ "100012514": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-immersion",
+  "seen": 100082489,
+  "status": "noted"
+ },
  "100014985": {
   "date": "2026-11-28",
   "note": "Tour fixed 0.15.0; asked taint log for QuestTracker",
   "project": "improved-forever",
   "seen": 100026780,
+  "status": "noted"
+ },
+ "100017520": {
+  "date": "2026-12-07",
+  "note": "replied asking for details",
+  "project": "improved-forever-wheel",
+  "seen": 100082466,
+  "status": "noted"
+ },
+ "100019424": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-auction",
+  "seen": 100082483,
   "status": "noted"
  },
  "100021425": {
@@ -55,12 +90,33 @@
   "seen": 100026585,
   "status": "resolved"
  },
+ "100022811": {
+  "date": "2026-12-07",
+  "note": "replied: no 3-button combos",
+  "project": "improved-forever",
+  "seen": 100082474,
+  "status": "resolved"
+ },
+ "100023133": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-map",
+  "seen": 100082493,
+  "status": "noted"
+ },
  "100028810": {
   "date": "2026-12-07",
   "note": "blocked actions blamed other addons; told player",
   "project": "improved-forever",
   "seen": 100082366,
   "status": "resolved"
+ },
+ "100030491": {
+  "date": "2026-12-07",
+  "note": "replied asking for details",
+  "project": "improved-forever-fishing",
+  "seen": 100082469,
+  "status": "noted"
  },
  "100033478": {
   "date": "2026-12-07",
@@ -69,11 +125,32 @@
   "seen": 100033478,
   "status": "fixed"
  },
+ "100034090": {
+  "date": "2026-12-07",
+  "note": "replied: not possible from an addon",
+  "project": "improved-forever",
+  "seen": 100082477,
+  "status": "resolved"
+ },
+ "100035270": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-immersion",
+  "seen": 100082471,
+  "status": "noted"
+ },
  "100038207": {
   "date": "2026-12-07",
   "note": "asked QuestTracker version + taint log; SetPropagateMouseClicks not in our code",
   "project": "improved-forever",
   "seen": 100082362,
+  "status": "noted"
+ },
+ "100038481": {
+  "date": "2026-12-07",
+  "note": "replied asking for details",
+  "project": "improved-forever",
+  "seen": 100082473,
   "status": "noted"
  },
  "100039005": {
@@ -90,12 +167,26 @@
   "seen": 100043300,
   "status": "fixed"
  },
+ "100053482": {
+  "date": "2026-12-07",
+  "note": "replied: not possible from an addon",
+  "project": "improved-forever-vibration",
+  "seen": 100082475,
+  "status": "resolved"
+ },
  "100058739": {
   "date": "2026-12-07",
   "note": "blocked actions blamed other addons; told player",
   "project": "improved-forever",
   "seen": 100082363,
   "status": "resolved"
+ },
+ "100061457": {
+  "date": "2026-12-07",
+  "note": "replied asking for details",
+  "project": "improved-forever-wheel",
+  "seen": 100082465,
+  "status": "noted"
  },
  "100062336": {
   "date": "2026-12-04",
@@ -118,6 +209,13 @@
   "seen": 100064609,
   "status": "fixed"
  },
+ "100065086": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-immersion",
+  "seen": 100082480,
+  "status": "noted"
+ },
  "100065231": {
   "date": "2026-12-07",
   "note": "asked error text + Wheel version",
@@ -131,6 +229,13 @@
   "project": "improved-forever-auction",
   "seen": 100066252,
   "status": "fixed"
+ },
+ "100075153": {
+  "date": "2026-12-07",
+  "note": "replied: set L1/R1 combos to Native",
+  "project": "improved-forever",
+  "seen": 100082463,
+  "status": "resolved"
  },
  "100076278": {
   "date": "2026-12-07",
@@ -364,11 +469,11 @@
   "status": "noted"
  },
  "8694218": {
-  "date": "2026-11-17",
-  "note": "Map bind: single button only",
+  "date": "2026-12-07",
+  "note": "replied asking for details",
   "project": "improved-forever-map",
-  "seen": 8733404,
-  "status": "resolved"
+  "seen": 100082467,
+  "status": "noted"
  },
  "8694896": {
   "date": "2026-11-17",
@@ -399,10 +504,10 @@
   "status": "noted"
  },
  "8698916": {
-  "date": "2026-11-17",
-  "note": "bag list sorted by price",
+  "date": "2026-12-07",
+  "note": "replied: on the list",
   "project": "improved-forever-junk",
-  "seen": 8734865,
+  "seen": 100082500,
   "status": "noted"
  },
  "8700384": {
@@ -671,11 +776,60 @@
   "seen": 100005427,
   "status": "resolved"
  },
+ "8739980": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-map",
+  "seen": 100082492,
+  "status": "noted"
+ },
+ "8740124": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-auction",
+  "seen": 100082484,
+  "status": "noted"
+ },
  "8741135": {
   "date": "2026-11-25",
   "note": "asked for more info 2026-11-25 (/if report, screenshot, which part)",
   "project": "improved-forever",
   "seen": 100005534,
+  "status": "noted"
+ },
+ "8742984": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-immersion",
+  "seen": 100082482,
+  "status": "noted"
+ },
+ "8744488": {
+  "date": "2026-12-07",
+  "note": "replied: enable Wheel module",
+  "project": "improved-forever",
+  "seen": 100082468,
+  "status": "resolved"
+ },
+ "8745596": {
+  "date": "2026-12-07",
+  "note": "replied asking for details",
+  "project": "improved-forever-immersion",
+  "seen": 100082472,
+  "status": "noted"
+ },
+ "8747608": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-immersion",
+  "seen": 100082497,
+  "status": "noted"
+ },
+ "8758493": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-auction",
+  "seen": 100082478,
   "status": "noted"
  },
  "8760351": {
@@ -720,6 +874,13 @@
   "seen": 100026580,
   "status": "resolved"
  },
+ "8778099": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-chat",
+  "seen": 100082487,
+  "status": "noted"
+ },
  "8779713": {
   "date": "2026-11-25",
   "note": "Core 0.20.1 released 2026-11-25, told the player",
@@ -733,5 +894,40 @@
   "project": "improved-forever",
   "seen": 100006232,
   "status": "fixed"
+ },
+ "8782263": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-wheel",
+  "seen": 100082488,
+  "status": "noted"
+ },
+ "8782312": {
+  "date": "2026-12-07",
+  "note": "replied: set L1/R1 combos to Native",
+  "project": "improved-forever-wheel",
+  "seen": 100082464,
+  "status": "resolved"
+ },
+ "8782317": {
+  "date": "2026-12-07",
+  "note": "replied: not possible from an addon",
+  "project": "improved-forever-vibration",
+  "seen": 100082476,
+  "status": "resolved"
+ },
+ "8784241": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever-fishing",
+  "seen": 100082494,
+  "status": "noted"
+ },
+ "8785550": {
+  "date": "2026-12-07",
+  "note": "replied: on the list",
+  "project": "improved-forever",
+  "seen": 100082496,
+  "status": "noted"
  }
 }

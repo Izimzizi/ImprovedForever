@@ -5,6 +5,7 @@
 - New: nameplates: a gold "!" before the name of a mob that is part of a quest in your log (Quest mark, Top tab).
 - New: nameplates: "Health line only in combat": a mob's health line shows only while it fights or is your target.
 - New: a PvP badge left of the target's name while it is flagged (PvP flag, Target section).
+- New: "Chat fades when idle" (Bottom tab): off, the chat window is no longer faded to its lines.
 
 ## Junk 0.8.2
 

@@ -89,84 +89,70 @@ local function GetCVarSafe(name)
     return ok and value or nil
 end
 
--- While the ring is up this child takes the sticks, so the right stick
--- aims without turning the camera. EnableGamePadStick takes both sticks
--- (whatever the handler returns), so the left one walks through bindings
--- instead: its directions arrive as keys (GamePadStickAxisButtons) and the
--- ring binds them to the movement actions while it's up (OnShow below). It
--- shows and hides with the ring, so the secure show / hide drives it in
--- combat too; the pad state the pick reads is unaffected.
-local stickCapture = CreateFrame("Frame", nil, ring)
-stickCapture:SetAllPoints(ring)
-if stickCapture.EnableGamePadStick then
-    stickCapture:SetScript("OnGamePadStick", function() end)
-    -- (setting a handler turns the capture on by itself: off until the aim stick is pushed, below)
-    stickCapture:EnableGamePadStick(false)
+-- The sticks are left to the game (taking them stopped the character), so
+-- the right stick that aims also turns the camera: it is slowed while the
+-- ring is up. The old speeds are saved, so a /reload mid-ring restores them.
+local CAMERA_CVARS = { "GamePadCameraYawSpeed", "GamePadCameraPitchSpeed" }
+local CAMERA_SLOW = 0.5
+
+local function RestoreCamera()
+    if not (IF.db and IF.db.cameraSaved) then return end
+    local left
+    for name, value in pairs(IF.db.cameraSaved) do
+        if not SetCVarSafe(name, value) then
+            left = left or {}
+            left[name] = value
+        end
+    end
+    IF.db.cameraSaved = left
 end
 
--- After the ring closes (a slot used, Circle) the right stick is often
--- still pushed: the sticks stay taken a moment, until it is back near the
--- middle (at most RELEASE_MAX: the left stick can't walk meanwhile), so the
--- camera doesn't swing round as the ring goes.
+local function SlowCamera()
+    if not IF.db then return end
+    for _, name in ipairs(CAMERA_CVARS) do
+        local current = GetCVarSafe(name)
+        -- (one already slower is left alone)
+        if tonumber(current) and tonumber(current) > CAMERA_SLOW and SetCVarSafe(name, tostring(CAMERA_SLOW)) then
+            IF.db.cameraSaved = IF.db.cameraSaved or {}
+            IF.db.cameraSaved[name] = IF.db.cameraSaved[name] or current
+        end
+    end
+end
+
+-- After the ring closes the right stick is often still pushed: the speed
+-- comes back once it is near the middle (at most RELEASE_MAX), so the
+-- camera doesn't jump.
 local RELEASE_SQ, RELEASE_MAX = 0.2 * 0.2, 0.5
-local afterCapture = CreateFrame("Frame", nil, UIParent)
-afterCapture:SetAllPoints(UIParent)
-afterCapture:SetFrameStrata("DIALOG")
-afterCapture:Hide()
-if afterCapture.EnableGamePadStick then
-    afterCapture:EnableGamePadStick(true)
-    afterCapture:SetScript("OnGamePadStick", function() end)
-end
-
 local function AimStickPushed()
     if not (C_GamePad and C_GamePad.GetDeviceMappedState) then return false end
-    local state = C_GamePad.GetDeviceMappedState(C_GamePad.GetActiveDeviceID())
-    local stick = state and state.sticks and state.sticks[ring:GetAttribute("ic-stick") or 0]
+    local ok, state = pcall(C_GamePad.GetDeviceMappedState, C_GamePad.GetActiveDeviceID())
+    local stick = ok and type(state) == "table" and state.sticks and state.sticks[ring:GetAttribute("ic-stick") or 0]
     return stick and stick.x and stick.y and stick.x * stick.x + stick.y * stick.y > RELEASE_SQ or false
 end
 
--- The sticks are taken only while the aim (right) stick is pushed. A frame taking the sticks stops a
--- character already walking for as long as it is shown (the left stick then reaches the game only as
--- keys, past a threshold it has already crossed), so with the wheel up and the aim stick still the
--- character keeps walking; pushing the aim stick takes both, as before.
-local AIM_ON_SQ, AIM_OFF_SQ = 0.3 * 0.3, 0.2 * 0.2
-local capturing = false
-local function SetCapture(on)
-    if on == capturing then return end
-    capturing = on
-    if stickCapture.EnableGamePadStick then stickCapture:EnableGamePadStick(on) end
-end
-local aimWatch = CreateFrame("Frame", nil, ring)
-aimWatch:SetScript("OnUpdate", function()
-    local state
-    if C_GamePad and C_GamePad.GetDeviceMappedState then
-        local ok, result = pcall(C_GamePad.GetDeviceMappedState, C_GamePad.GetActiveDeviceID())
-        if ok then state = result end
-    end
-    local stick = type(state) == "table" and state.sticks and state.sticks[ring:GetAttribute("ic-stick") or 0]
-    local lengthSq = stick and type(stick.x) == "number" and type(stick.y) == "number"
-        and stick.x * stick.x + stick.y * stick.y or 0
-    SetCapture(lengthSq > (capturing and AIM_OFF_SQ or AIM_ON_SQ))
-end)
-aimWatch:SetScript("OnHide", function() SetCapture(false) end)
-
-afterCapture:SetScript("OnUpdate", function(self, elapsed)
+local cameraWait = CreateFrame("Frame", nil, UIParent)
+cameraWait:Hide()
+cameraWait:SetScript("OnUpdate", function(self, elapsed)
     self.held = (self.held or 0) + elapsed
-    if self.held >= RELEASE_MAX or not AimStickPushed() then self:Hide() end
+    if self.held >= RELEASE_MAX or not AimStickPushed() then
+        self:Hide()
+        RestoreCamera()
+    end
+end)
+ring:HookScript("OnShow", function()
+    cameraWait:Hide()
+    SlowCamera()
 end)
 ring:HookScript("OnHide", function()
-    if AimStickPushed() then
-        afterCapture.held = 0
-        afterCapture:Show()
-    end
+    cameraWait.held = 0
+    cameraWait:Show()
 end)
-ring:HookScript("OnShow", function() afterCapture:Hide() end)
-
--- (the camera-speed hold of an earlier version: put back if left set)
-IF.OnLogin(function()
-    for name, value in pairs(IF.db.cameraSaved or {}) do SetCVarSafe(name, value) end
-    IF.db.cameraSaved = nil
+cameraWait:RegisterEvent("PLAYER_REGEN_ENABLED")
+cameraWait:RegisterEvent("PLAYER_LOGOUT")
+cameraWait:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_LOGOUT" or not ring:IsShown() then RestoreCamera() end
 end)
+IF.OnLogin(RestoreCamera)
 
 local function SecureButton(name)
     local button = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate,SecureHandlerBaseTemplate")
@@ -408,17 +394,24 @@ SecureHandlerWrapScript(aim, "OnClick", aim, [[
     local ring = self:GetFrameRef("ring")
     if ring:GetAttribute("ic-waiting") then ring:RunAttribute("ic-take-pad") end
     if ring:IsShown() then
-        local pick = ring:RunAttribute("ic-pick-body", down and 0.12 or 0.5)
+        -- (springing back, the stick keeps its angle: read it well in, so a
+        -- release still takes the slot it was last on)
+        local held = ring:RunAttribute("ic-pick-body", down and 0.12 or 0.5)
+        local pick = down and held or ring:RunAttribute("ic-pick-body", 0.06)
         if pick then
             ring:SetAttribute("ic-sticky", pick)
         end
         -- "Use on release" (the Wheels settings): the stick let go of (no direction held any more), the
         -- slot it pointed at is used, as the game's own wheel does
-        if not down and not pick and (ring:GetAttribute("ic-release") or 0) == 1 then
+        if not down and not held and (ring:GetAttribute("ic-release") or 0) == 1 then
             local sticky = ring:GetAttribute("ic-sticky")
             if sticky then
                 local key = ring:GetAttribute("ic-active")
                 ring:Hide()
+                -- (an empty slot: the wheel just closes)
+                if not (ring:GetAttribute(key .. "-type-" .. sticky) or ring:GetAttribute(key .. "-unit-" .. sticky)) then
+                    return false
+                end
                 local actionType = ring:GetAttribute(key .. "-type-" .. sticky)
                 local value = ring:GetAttribute(key .. "-value-" .. sticky)
                 local text = ring:GetAttribute(key .. "-phrase-" .. sticky)
@@ -531,7 +524,8 @@ SecureHandlerWrapScript(use, "OnClick", use, [[
     self:SetAttribute("ic-pressed", nil)
     local key = ring:GetAttribute("ic-active")
     local pick = ring:RunAttribute("ic-pick-body", 0.25) or ring:GetAttribute("ic-sticky")
-    if not pick then
+    -- (nothing there: the wheel stays up)
+    if not pick or not (ring:GetAttribute(key .. "-type-" .. pick) or ring:GetAttribute(key .. "-unit-" .. pick)) then
         return false
     end
     ring:Hide()
@@ -624,9 +618,9 @@ SecureHandlerWrapScript(close, "OnClick", close, [[
     return false
 ]])
 
--- While the ring is up it owns R2, Circle, L1, R1, the D-pad and both
--- sticks' directions (the left one's walk), whatever they do otherwise (R2,
--- L1, R1: once let go, ic-take-pad), and Square out of combat.
+-- While the ring is up it owns R2, Circle, L1, R1, the D-pad and the right
+-- stick's directions, whatever they do otherwise (R2, L1, R1: once let go,
+-- ic-take-pad), and Square out of combat.
 SecureHandlerWrapScript(ring, "OnShow", ring, [[
     self:RunAttribute("ic-take-pad", true)
     local combat = PlayerInCombat()
@@ -640,14 +634,9 @@ SecureHandlerWrapScript(ring, "OnShow", ring, [[
         end
         self:SetBindingClick(true, modifier .. "PADDLEFT", "ImprovedForeverRingPage", "PADDLEFT")
         self:SetBindingClick(true, modifier .. "PADDRIGHT", "ImprovedForeverRingPage", "PADDRIGHT")
-        -- (the right stick aims; the left one walks, its sticks being taken)
         for _, key in ipairs(newtable("PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT")) do
             self:SetBindingClick(true, modifier .. key, "ImprovedForeverRingAim", key)
         end
-        self:SetBinding(true, modifier .. "PADLSTICKUP", "MOVEFORWARD")
-        self:SetBinding(true, modifier .. "PADLSTICKDOWN", "MOVEBACKWARD")
-        self:SetBinding(true, modifier .. "PADLSTICKLEFT", "STRAFELEFT")
-        self:SetBinding(true, modifier .. "PADLSTICKRIGHT", "STRAFERIGHT")
     end
 ]])
 SecureHandlerWrapScript(ring, "OnHide", ring, [[
@@ -788,7 +777,8 @@ local function SetPrompts(pages, canBind, upDown)
     if canBind ~= nil then promptBind = canBind end
     if upDown ~= nil then promptUpDown = upDown end
     local bindLabel = _G.CONTEXT_ACTION_LABEL_BIND_TO_GAMEPAD_ACTION_BAR or "Bind"
-    prompts:SetText(Glyph("RT") .. " Use      "
+    local release = IF.db and IF.db.ringRelease
+    prompts:SetText((release and (Glyph("RS") .. " Release to use      ") or (Glyph("RT") .. " Use      "))
         .. (promptBind and (Glyph("X") .. " " .. (promptBind == true and bindLabel or promptBind) .. "      ") or "")
         .. Glyph("B") .. " Close"
         .. (promptPages and ("      " .. Glyph("DPAD_LR") .. " Page") or "")
@@ -855,11 +845,6 @@ for index = 1, SLOTS_PER_PAGE do
     local dx, dy = math.cos(angle), math.sin(angle)
     local slot = {}
     slot.dx, slot.dy = dx, dy
-    slot.empty = ring:CreateTexture(nil, "OVERLAY", nil, -1)
-    slot.empty:SetSize(169, 164)
-    slot.empty:SetPoint("CENTER", ring, "CENTER", dx * SLOT_RADIUS, dy * SLOT_RADIUS)
-    Atlas(slot.empty, "gamepad-radial-menu-disabled")
-    slot.empty:SetRotation(angle + math.pi / 2)
     slot.icon = ring:CreateTexture(nil, "OVERLAY", nil, 0)
     slot.icon:SetSize(ICON_SIZE, ICON_SIZE)
     local ix, iy, lx, ly = IF.SlotLayout(dx, dy)
@@ -1084,7 +1069,6 @@ local function RefreshVisuals()
         .. (info.of > 1 and ("  " .. info.number .. "/" .. info.of) or "")) or "")
     for index, slot in ipairs(slots) do
         local entry = entries[index]
-        slot.empty:SetShown(not entry)
         slot.icon:SetShown(entry ~= nil)
         slot.label:SetShown(entry ~= nil)
         slot.count:SetShown(entry ~= nil)
@@ -1133,13 +1117,13 @@ local function RefreshVisuals()
     pageRight:ClearAllPoints()
     pageRight:SetPoint("LEFT", dotRow, "CENTER", edge, -2)
     pageRight:SetText(total > 1 and IF.GlyphText("RB", 38) or "")
-    selected:SetText(#entries == 0 and EmptyText(info) or "")
+    selected:SetText(next(entries) == nil and EmptyText(info) or "")
     SetPrompts((info and info.of > 1) or false, nil, false)
     ShowChannel(nil)
 end
 
 -- Same pick as the secure "ic-pick-body": the stronger of the two sticks.
-local function StickPick(entries)
+local function StickPick()
     if not (C_GamePad and C_GamePad.GetDeviceMappedState) then
         return nil
     end
@@ -1159,7 +1143,7 @@ local function StickPick(entries)
         return nil
     end
     local best, bestDot
-    for index in ipairs(entries) do
+    for index = 1, SLOTS_PER_PAGE do
         local dot = x * slots[index].dx + y * slots[index].dy
         if not bestDot or dot > bestDot then
             best, bestDot = index, dot
@@ -1200,12 +1184,14 @@ local function Highlight(pick)
     highlighted = pick
     local entries = ringData[ring:GetAttribute("ic-active")] or {}
     local slot = pick and slots[pick]
-    if slot and entries[pick] then
+    if slot then
         highlight:ClearAllPoints()
         highlight:SetPoint("CENTER", ring, "CENTER", slot.dx * SLOT_RADIUS, slot.dy * SLOT_RADIUS)
         highlight:SetRotation(SlotAngle(pick) + math.pi / 2)
         highlight:Show()
-        if entries[pick].unit and IF.GroupWheel then
+        if not entries[pick] then
+            selected:SetText(next(entries) == nil and EmptyText(pageInfo[ring:GetAttribute("ic-active")]) or "Empty")
+        elseif entries[pick].unit and IF.GroupWheel then
             -- (a name may be a secret: set as it is, never joined to text)
             selected:SetText((IF.GroupWheel.Look(entries[pick].unit)))
         else
@@ -1217,7 +1203,7 @@ local function Highlight(pick)
     else
         highlight:Hide()
         ShowReagents(nil)
-        selected:SetText(#entries == 0 and EmptyText(pageInfo[ring:GetAttribute("ic-active")]) or "")
+        selected:SetText(next(entries) == nil and EmptyText(pageInfo[ring:GetAttribute("ic-active")]) or "")
         ShowTooltip(nil)
     end
     -- A chat phrase picked: its channel in the hub, D-pad up / down changes
@@ -1238,7 +1224,13 @@ end
 local sinceUnits = 0
 ring:SetScript("OnUpdate", function(_, elapsed)
     local entries = ringData[ring:GetAttribute("ic-active")] or {}
-    local pick = StickPick(entries) or ring:GetAttribute("ic-sticky")
+    local live = StickPick()
+    -- (out of combat the slot aimed at is kept exactly; in combat only the
+    -- stick's direction presses can, the secure "aim" above)
+    if live and not InCombatLockdown() and ring:GetAttribute("ic-sticky") ~= live then
+        ring:SetAttribute("ic-sticky", live)
+    end
+    local pick = live or ring:GetAttribute("ic-sticky")
     if pick ~= highlighted then
         Highlight(pick)
     end
@@ -1397,7 +1389,14 @@ local function Rebuild()
             -- (entries.groups: lists) starts each group on a page of its own
             -- (a group's label goes with its pages)
             local pageLists, labels = {}, {}
-            for _, group in ipairs(entries.groups or { entries }) do
+            -- (a wheel of set slots keeps each where it was put; a page with
+            -- nothing on it is left out)
+            for first = 1, entries.fixed or 0, SLOTS_PER_PAGE do
+                local list = {}
+                for index = 1, SLOTS_PER_PAGE do list[index] = entries[first + index - 1] end
+                if next(list) then pageLists[#pageLists + 1] = list end
+            end
+            for _, group in ipairs(entries.fixed and {} or entries.groups or { entries }) do
                 for first = 1, #group, SLOTS_PER_PAGE do
                     pageLists[#pageLists + 1] = { unpack(group, first, math.min(#group, first + SLOTS_PER_PAGE - 1)) }
                     labels[#pageLists] = group.label
@@ -1410,19 +1409,17 @@ local function Rebuild()
                 local pageEntries = {}
                 for index = 1, SLOTS_PER_PAGE do
                     local entry = pageLists[number][index]
-                    if not entry then
-                        break
-                    end
                     pageEntries[index] = entry
                     local angle = SlotAngle(index)
                     ring:SetAttribute(key .. "-dx-" .. index, math.cos(angle))
                     ring:SetAttribute(key .. "-dy-" .. index, math.sin(angle))
-                    ring:SetAttribute(key .. "-type-" .. index, entry.type)
-                    ring:SetAttribute(key .. "-value-" .. index, entry.value)
-                    ring:SetAttribute(key .. "-phrase-" .. index, entry.phrase)
-                    ring:SetAttribute(key .. "-unit-" .. index, entry.unit)
+                    ring:SetAttribute(key .. "-type-" .. index, entry and entry.type)
+                    ring:SetAttribute(key .. "-value-" .. index, entry and entry.value)
+                    ring:SetAttribute(key .. "-phrase-" .. index, entry and entry.phrase)
+                    ring:SetAttribute(key .. "-unit-" .. index, entry and entry.unit)
                 end
-                ring:SetAttribute(key .. "-count", #pageEntries)
+                -- (every slot can be picked, an empty one too)
+                ring:SetAttribute(key .. "-count", SLOTS_PER_PAGE)
                 ringData[key] = pageEntries
                 pageOrder[#pageOrder + 1] = key
                 pageInfo[key] = { ring = ringKey, number = number, of = pages, label = labels[number],

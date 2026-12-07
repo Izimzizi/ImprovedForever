@@ -240,7 +240,7 @@ function MW.Wheels(all)
                 .. " quest. An item leaves once its quest is done. Nothing to set here but its hotkey." },
         { key = "consumables", label = IF.RING_LABELS.consumables, builtin = true, max = IF.MAX_SLOTS,
             info = "Fills itself from your bags: food and drink, potions, bandages, scrolls, elixirs and flasks,"
-                .. " best kinds first. Nothing to set here but its hotkey." },
+                .. " best kinds first. Turn off the kinds you don't want on it." },
         { key = "emotes", label = IF.RING_LABELS.emotes, builtin = true, slots = IF.GetEmoteSlots(), max = 8,
             lists = { EMOTES, MACROS },
             info = "Emotes to play with a flick of the stick. Change any slot.",

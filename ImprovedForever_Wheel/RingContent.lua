@@ -43,14 +43,12 @@ function IF.ActionEntry(action)
     end
 end
 
--- A wheel's slots (holes allowed) as ring entries, in slot order
+-- A wheel's slots as ring entries, each at its own slot (holes allowed;
+-- .fixed: how many slots there are)
 function IF.SlotEntries(slots, max)
-    local entries = {}
+    local entries = { fixed = max }
     for i = 1, max do
-        local entry = slots[i] and IF.ActionEntry(slots[i])
-        if entry then
-            entries[#entries + 1] = entry
-        end
+        entries[i] = slots[i] and IF.ActionEntry(slots[i]) or nil
     end
     return entries
 end
@@ -80,6 +78,32 @@ end
 local SUBCLASS_ORDER = { [5] = 1, [1] = 2, [7] = 3, [4] = 4, [2] = 5, [3] = 6 }
 -- The first page's kinds (the rest go on the next)
 local FIRST_PAGE = { [5] = true, [1] = true, [7] = true, [4] = true }
+
+-- The kinds the Consumables wheel can be told to leave out (per character:
+-- charDB.consumableOff = { [key] = true }); one without a subclass: the rest
+IF.CONSUMABLE_TYPES = {
+    { key = "food", label = "Food and drink", subclass = 5 },
+    { key = "potion", label = "Potions", subclass = 1 },
+    { key = "bandage", label = "Bandages", subclass = 7 },
+    { key = "scroll", label = "Scrolls", subclass = 4 },
+    { key = "elixir", label = "Elixirs", subclass = 2 },
+    { key = "flask", label = "Flasks", subclass = 3 },
+    { key = "other", label = "Everything else" },
+}
+local TYPE_OF = {}
+for _, kind in ipairs(IF.CONSUMABLE_TYPES) do
+    if kind.subclass then TYPE_OF[kind.subclass] = kind.key end
+end
+
+function IF.ConsumableShown(key)
+    return not (IF.charDB and IF.charDB.consumableOff and IF.charDB.consumableOff[key])
+end
+
+function IF.ToggleConsumable(key)
+    IF.charDB.consumableOff = IF.charDB.consumableOff or {}
+    IF.charDB.consumableOff[key] = IF.ConsumableShown(key) or nil
+    if IF.QueueRingRebuild then IF.QueueRingRebuild() end
+end
 
 local function ContainerSlots(bag)
     if C_Container and C_Container.GetContainerNumSlots then
@@ -198,7 +222,7 @@ local function BuildConsumables()
             if itemID and not seen[itemID] then
                 seen[itemID] = true
                 local icon, classID, subclassID = ItemInstant(itemID)
-                if classID == 0 then
+                if classID == 0 and IF.ConsumableShown(TYPE_OF[subclassID] or "other") then
                     table.insert(items, {
                         label = ItemName(itemID),
                         icon = icon,

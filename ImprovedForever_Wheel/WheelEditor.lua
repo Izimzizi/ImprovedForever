@@ -72,7 +72,8 @@ local BIND_Y = 541 + 22
 
 -- zone: nil, or "popup" (a confirmation up), "rename" (naming the wheel)
 -- kindIndex: the kind "New wheel" makes (KD.Available()'s)
-local W = { index = 1, slot = 1, btn = 1, kindIndex = 1 }
+-- filter: the Consumables wheel's kind with the focus
+local W = { index = 1, slot = 1, btn = 1, kindIndex = 1, filter = 1 }
 local KD = IF.WheelKinds
 MW.Page = W
 
@@ -409,6 +410,36 @@ function W:Build(parent)
     self.detail:SetPoint("TOPLEFT", f, "TOPLEFT", right, -8)
     self.detail:SetPoint("RIGHT", f, "RIGHT", -8, 0)
     self.detail:SetHeight(300)
+
+    -- The Consumables wheel: a switch for each kind it can fill with
+    local filters = K.NewFrame("Frame", nil, f)
+    filters:SetPoint("TOPLEFT", f, "TOPLEFT", right, -8)
+    filters:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 8)
+    filters.title = K.ChatText(filters, 15, KC.slot)
+    filters.title:SetPoint("TOPLEFT", 4, -4)
+    filters.title:SetText("Fills with")
+    filters.rows = {}
+    for i, kind in ipairs(IF.CONSUMABLE_TYPES) do
+        local function toggle() W:ToggleFilter(i) end
+        local row = IF.FieldRow(filters, 340, toggle, toggle, function() end)
+        row:SetPoint("TOPLEFT", filters, "TOPLEFT", 0, -30 - (i - 1) * 48)
+        row:SetPoint("RIGHT", filters, "RIGHT", 0, 0)
+        row:SetHeight(44)
+        row.slot = i
+        row.name:SetText(kind.label)
+        row.line:SetText("")
+        filters.rows[i] = row
+    end
+    filters:Hide()
+    self.filters = filters
+end
+
+function W:ToggleFilter(i)
+    if MW.renaming or self.zone then return end
+    menu.Disarm()
+    self.filter = i
+    IF.ToggleConsumable(IF.CONSUMABLE_TYPES[i].key)
+    menu.Render()
 end
 
 function W:Show()
@@ -937,6 +968,15 @@ function W:Press(name)
         menu.Render()
         return true
     end
+    if wheel.key == "consumables" and (name == "UP" or name == "DOWN" or name == "A") then
+        if name == "A" then
+            self:ToggleFilter(self.filter)
+        else
+            self.filter = (self.filter - 1 + (name == "UP" and -1 or 1)) % #IF.CONSUMABLE_TYPES + 1
+            menu.Render()
+        end
+        return true
+    end
     if name == "Y" then
         if Editable(wheel) or wheel.reset or wheel.id then self:Triangle(wheel) end
         return true
@@ -994,6 +1034,10 @@ function W:Help()
                 or (wheel.reset and "Clear / Hold to Reset" or "Clear"), "Y")
         elseif wheel.id then
             hints[#hints + 1] = H({ "Y" }, "Hold to Rename", "Y")
+        end
+        if wheel.key == "consumables" then
+            hints[#hints + 1] = H({ "DPAD_UD" }, "Kind")
+            hints[#hints + 1] = H({ "A" }, "On / off", "A")
         end
         if Pages(wheel) > 1 then hints[#hints + 1] = H({ "LT", "RT" }, "Page", "RT") end
         local hideVerb = wheel.hidden and "Show" or "Hide"
@@ -1186,6 +1230,18 @@ function W:Render()
             self.detail:Set({ title = wheel.label, tag = "Fills itself", tagColor = KC.slot, body = wheel.info,
                 extra = "Bound to: " .. (MW.HotkeyText(wheel.key) or "nothing")
                     .. ". Bind it to a press in the Bindings tab." })
+        end
+    end
+    local filtering = not settings and not isNew and wheel.key == "consumables"
+    self.filters:SetShown(filtering)
+    if filtering then
+        self.detail:Hide()
+        for i, row in ipairs(self.filters.rows) do
+            local key = IF.CONSUMABLE_TYPES[i].key
+            local on = i == self.filter
+            row:SetControl({ onoff = true, value = function() return IF.ConsumableShown(key) and "on" or "off" end },
+                "toggle", on, false)
+            row.focus:Light(IF.Input.Pad() and on, false)
         end
     end
     -- (only with the game's gamepad mode off: on the pad, Square)

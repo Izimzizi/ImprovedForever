@@ -128,6 +128,8 @@ cameraWatch:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGOUT" or not ring:IsShown() then RestoreCamera() end
 end)
 IF.OnLogin(RestoreCamera)
+-- (a probe's log, since removed)
+IF.OnLogin(function() IF.db.wheelLog = nil end)
 
 local function SecureButton(name)
     local button = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate,SecureHandlerBaseTemplate")
@@ -375,16 +377,11 @@ SecureHandlerWrapScript(aim, "OnClick", aim, [[
         if pick then
             ring:SetAttribute("ic-sticky", pick)
         end
-        -- The directions held now, from their own presses and releases: how
-        -- far out the stick reads at a release depends on the game's thresholds
-        ring:SetAttribute("ic-dir-" .. button, down and true or nil)
-        local held = false
-        for _, key in ipairs(newtable("PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT")) do
-            if ring:GetAttribute("ic-dir-" .. key) then held = true end
-        end
-        -- "Use on release" (the Wheels settings): the stick let go of (no direction held any more, and
-        -- not still out at the rim), the slot it pointed at is used, as the game's own wheel does
-        if not down and not held and not ring:RunAttribute("ic-pick-body", 0.8) and (ring:GetAttribute("ic-release") or 0) == 1 then
+        -- "Use on release" (the Wheels settings): the stick let go of, the slot it pointed at is used, as the
+        -- game's own wheel does. Any direction's release with the stick back in counts: a diagonal presses
+        -- two but releases only one (seen in game), while turning round the rim it reads far out (0.42: 0.65
+        -- of full tilt, squared)
+        if not down and not ring:RunAttribute("ic-pick-body", 0.42) and (ring:GetAttribute("ic-release") or 0) == 1 then
             local sticky = ring:GetAttribute("ic-sticky")
             if sticky then
                 local key = ring:GetAttribute("ic-active")
@@ -623,9 +620,6 @@ SecureHandlerWrapScript(ring, "OnShow", ring, [[
 SecureHandlerWrapScript(ring, "OnHide", ring, [[
     self:ClearBindings()
     self:SetAttribute("ic-waiting", nil)
-    for _, key in ipairs(newtable("PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT")) do
-        self:SetAttribute("ic-dir-" .. key, nil)
-    end
 ]])
 
 -- Out of combat a held shoulder is taken as soon as it's let go, not only

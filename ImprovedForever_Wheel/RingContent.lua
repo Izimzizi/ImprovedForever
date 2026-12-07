@@ -283,8 +283,77 @@ local function BuildPanels()
     return entries
 end
 
+-- The Ping wheel: the game's own ping wheel's pings (C_Ping.GetDefaultPingOptions, by its
+-- order: the first at the top, then anticlockwise, as its wedges go), with its icons. Each is
+-- sent with /ping and the type's number (the same in every language); the game picks what it
+-- lands on (a unit, or the ground ahead). (Not @mouseover: with nothing under the cursor that
+-- sends nothing.) It's held, not opened: Ring.lua's trigger and its look (PingArt).
+local PING_NUMBERS = { Attack = 1, Warning = 2, OnMyWay = 3, Assist = 4, AlertNotThreat = 5, AlertThreat = 6 }
+local PING_LABELS = { Attack = "PING_TYPE_ATTACK", Warning = "PING_TYPE_WARNING", OnMyWay = "PING_TYPE_ON_MY_WAY",
+    Assist = "PING_TYPE_ASSIST", AlertNotThreat = "PING_TYPE_NOT_THREAT", AlertThreat = "PING_TYPE_THREAT" }
+local PING_FALLBACK = { Attack = "Attack", Warning = "Warning", OnMyWay = "On My Way", Assist = "Assist",
+    AlertNotThreat = "Not a Threat", AlertThreat = "Threat" }
+-- (without the API: the four the game has, in its order)
+local DEFAULT_PINGS = { "Attack", "Warning", "Assist", "OnMyWay" }
+-- Wedge n of 4 (anticlockwise from the top) as a ring slot (clockwise from the top, of 8)
+local WEDGE_SLOTS = { 1, 7, 5, 3 }
+
+local function PingList()
+    local list = {}
+    local options = C_Ping and C_Ping.GetDefaultPingOptions and C_Ping.GetDefaultPingOptions()
+    local enum = Enum and Enum.PingSubjectType
+    if type(options) == "table" and enum then
+        local names = {}
+        for name, value in pairs(enum) do names[value] = name end
+        local sorted = {}
+        for _, option in ipairs(options) do sorted[#sorted + 1] = option end
+        table.sort(sorted, function(a, b) return (a.orderIndex or 0) < (b.orderIndex or 0) end)
+        for _, option in ipairs(sorted) do
+            local name = names[option.type]
+            if name and PING_NUMBERS[name] then
+                list[#list + 1] = { name = name, kit = option.uiTextureKitID }
+            end
+        end
+    end
+    if #list == 0 then
+        for _, name in ipairs(DEFAULT_PINGS) do
+            local kit = C_Ping and C_Ping.GetTextureKitForType and enum and enum[name]
+                and C_Ping.GetTextureKitForType(enum[name])
+            list[#list + 1] = { name = name, kit = kit }
+        end
+    end
+    return list
+end
+
+local function PingEntry(ping)
+    local number = PING_NUMBERS[ping.name]
+    return { label = _G[PING_LABELS[ping.name]] or PING_FALLBACK[ping.name],
+        icon = ping.kit and ("Ping_Wheel_Icon_" .. ping.kit) or 132212, type = "macro",
+        value = "/ping " .. number, action = "ping:" .. number }
+end
+
+-- (the Wheels tab's name and icon for a "ping:<n>" slot)
+function IF.PingInfo(number)
+    for _, ping in ipairs(PingList()) do
+        if PING_NUMBERS[ping.name] == tonumber(number) then
+            local entry = PingEntry(ping)
+            return entry.label, entry.icon
+        end
+    end
+end
+
+local function BuildPings()
+    local entries = { fixed = 8 }
+    for n, ping in ipairs(PingList()) do
+        local slot = WEDGE_SLOTS[n]
+        if slot then entries[slot] = PingEntry(ping) end
+    end
+    return entries
+end
+
 -- (Quest items: WheelKinds.lua adds its own)
 IF.RingBuilders = {
+    ping = BuildPings,
     consumables = BuildConsumables,
     emotes = BuildEmotes,
     panels = BuildPanels,

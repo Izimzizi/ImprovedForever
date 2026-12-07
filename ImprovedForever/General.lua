@@ -60,6 +60,21 @@ local ITEMS = {
         IF.UpdateBagBinding()
     end, "L3 cleans up the bags")),
     Item({
+        key = "steamController", group = "gamepad", label = "Steam Controller (2026)",
+        tip = "For the 2026 Steam Controller with the Improved Forever Steam Input layout (see the README). "
+            .. "The game sees an Xbox pad; the layout sends what that pad lacks as keys: the left trackpad's "
+            .. "corners (the touchpad corners) and the four back buttons (L4 / L5 / R4 / R5, the numpad's "
+            .. "/ - * +). On: the Bindings tab draws this controller, and its back buttons and trackpad "
+            .. "corners can be bound like any other button.",
+    }, OnOff(function() return IF.SteamController() end, function(on)
+        IF.db.steamController = on or nil
+        -- (each waits for combat to end by itself)
+        IF.Touch.Apply()
+        IF.Override.Apply()
+        IF.Binds.ApplyKeys()
+        if IF.Menu and IF.Menu.IsOpen and IF.Menu.IsOpen() and IF.Menu.BindPad then IF.Menu.BindPad() end
+    end, "Steam Controller (2026)")),
+    Item({
         key = "cornerKeys", group = "gamepad", label = "Touchpad corners from Steam Input",
         tip = "For SteamOS / Steam Deck with Steam Input on: the game sees an Xbox pad there and no touchpad "
             .. "finger, so the touchpad's corners come as the numpad keys 7 / 9 / 1 / 3 (the Improved Forever "

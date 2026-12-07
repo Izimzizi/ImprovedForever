@@ -128,8 +128,64 @@ cameraWatch:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGOUT" or not ring:IsShown() then RestoreCamera() end
 end)
 IF.OnLogin(RestoreCamera)
--- (a probe's log, since removed)
-IF.OnLogin(function() IF.db.wheelLog = nil end)
+
+-- A held wheel (Ping): the camera must not turn at all, as a ping lands on what the aim is on
+-- when it's sent (the game won't set its speed under 0.5). A frame of ours takes the sticks
+-- while the right stick is pushed: the camera stays, the stick's directions still come as keys
+-- (the aim buttons below) and the pad state the pick reads is unaffected. Taking the sticks
+-- also stops the left one walking, so only for that flick, and a moment after the wheel
+-- closes while the stick springs back (at most RELEASE_MAX), so the view doesn't swing then.
+local function HeldWheel()
+    local wheel = ring:GetAttribute((ring:GetAttribute("ic-active") or "") .. "-wheel")
+    return wheel ~= nil and ring:GetAttribute("ic-tap-" .. wheel) ~= nil
+end
+
+local function AimStickSq()
+    if not (C_GamePad and C_GamePad.GetDeviceMappedState) then return 0 end
+    local ok, state = pcall(C_GamePad.GetDeviceMappedState, C_GamePad.GetActiveDeviceID())
+    local stick = ok and type(state) == "table" and state.sticks and state.sticks[ring:GetAttribute("ic-stick") or 0]
+    return stick and type(stick.x) == "number" and type(stick.y) == "number"
+        and stick.x * stick.x + stick.y * stick.y or 0
+end
+
+local stickCapture = CreateFrame("Frame", nil, ring)
+if stickCapture.EnableGamePadStick then
+    stickCapture:SetScript("OnGamePadStick", function() end)
+    -- (setting a handler turns the capture on by itself: off until the aim stick is pushed)
+    stickCapture:EnableGamePadStick(false)
+end
+local AIM_ON_SQ, AIM_OFF_SQ = 0.2 * 0.2, 0.12 * 0.12
+local capturing = false
+local function SetCapture(on)
+    if on == capturing or not stickCapture.EnableGamePadStick then return end
+    capturing = on
+    stickCapture:EnableGamePadStick(on)
+end
+stickCapture:SetScript("OnUpdate", function()
+    SetCapture(HeldWheel() and AimStickSq() > (capturing and AIM_OFF_SQ or AIM_ON_SQ))
+end)
+stickCapture:SetScript("OnHide", function() SetCapture(false) end)
+
+local RELEASE_MAX = 0.5
+local afterCapture = CreateFrame("Frame", nil, UIParent)
+afterCapture:Hide()
+if afterCapture.EnableGamePadStick then
+    afterCapture:SetScript("OnGamePadStick", function() end)
+    afterCapture:EnableGamePadStick(true)
+end
+afterCapture:SetScript("OnUpdate", function(self, elapsed)
+    self.held = (self.held or 0) + elapsed
+    if self.held >= RELEASE_MAX or AimStickSq() <= AIM_OFF_SQ then self:Hide() end
+end)
+ring:HookScript("OnHide", function()
+    if HeldWheel() and AimStickSq() > AIM_OFF_SQ then
+        afterCapture.held = 0
+        afterCapture:Show()
+    end
+end)
+ring:HookScript("OnShow", function() afterCapture:Hide() end)
+-- (probes' logs, since removed)
+IF.OnLogin(function() IF.db.wheelLog, IF.db.releaseLog = nil, nil end)
 
 local function SecureButton(name)
     local button = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate,SecureHandlerBaseTemplate")
@@ -202,6 +258,38 @@ ring:SetAttribute("ic-take-pad", [[
     self:SetAttribute("ic-waiting", waiting or nil)
 ]])
 
+-- A clock for the secure side, which has none (no GetTime): the game's state driver sets
+-- "ic-tick" to 1 every 0.2 s (sooner after some events). Setting it to 0 with "ic-left" = n
+-- counts n of those; the last one turns a held wheel still on R3 ("ic-hold" 1: a tap so far)
+-- into an open one (2: it stays up once R3 is let go, until the stick picks a ping). Two
+-- ticks: 0.2 to 0.4 s, so a tap is never taken for a hold.
+local clock = CreateFrame("Frame", "ImprovedForeverRingClock", UIParent, "SecureHandlerAttributeTemplate")
+SecureHandlerSetFrameRef(clock, "ring", ring)
+clock:SetAttribute("_onattributechanged", [[
+    if name ~= "ic-tick" or value ~= 1 then
+        return
+    end
+    local left = (self:GetAttribute("ic-left") or 0) - 1
+    self:SetAttribute("ic-left", left)
+    if left > 0 then
+        self:SetAttribute("ic-tick", 0)
+        return
+    end
+    local ring = self:GetFrameRef("ring")
+    if ring:IsShown() and ring:GetAttribute("ic-hold") == 1 then
+        ring:SetAttribute("ic-hold", 2)
+    end
+]])
+local function StartClock()
+    if InCombatLockdown() or clock.driven then return end
+    RegisterAttributeDriver(clock, "ic-tick", "1")
+    clock.driven = true
+end
+StartClock()
+local clockWatch = CreateFrame("Frame")
+clockWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
+clockWatch:SetScript("OnEvent", StartClock)
+
 -- R3: open the ring for the held combo. It stays up until R2 uses a slot
 -- or Circle closes it. R3 again while it's up, the same combo held (a
 -- double click), uses the wheel's most recent action (RecentSlot.lua) and
@@ -209,9 +297,37 @@ ring:SetAttribute("ic-take-pad", [[
 -- or the release, as action buttons do (ActionButtonUseKeyDown).
 local trigger = SecureButton("ImprovedForeverRingTrigger")
 trigger:RegisterForClicks("AnyDown", "AnyUp")
+SecureHandlerSetFrameRef(trigger, "clock", clock)
 SecureHandlerWrapScript(trigger, "OnClick", trigger, [[
     local ring = self:GetFrameRef("ring")
     if not down then
+        -- A held wheel (Ping) let go of: the slot aimed at; else a tap ("ic-hold" still 1, the
+        -- clock above) does its "ic-tap" action, and an open one (2) stays up until the stick
+        -- picks (its release sends: the aim buttons) or Circle closes it. Sent on this release
+        -- whatever ActionButtonUseKeyDown says. (Closed already: nothing.)
+        local hold = ring:GetAttribute("ic-hold")
+        if hold then
+            local key = ring:GetAttribute("ic-active")
+            local pick = ring:RunAttribute("ic-pick-body", 0.25) or ring:GetAttribute("ic-sticky")
+            local value = pick and ring:GetAttribute(key .. "-value-" .. pick)
+            if not value then
+                if hold == 2 then
+                    return false
+                end
+                value = ring:GetAttribute("ic-tap-" .. ring:GetAttribute(key .. "-wheel"))
+            end
+            ring:Hide()
+            if not value then
+                return false
+            end
+            self:SetAttribute("spell", nil)
+            self:SetAttribute("item", nil)
+            self:SetAttribute("unit", nil)
+            self:SetAttribute("macrotext", value)
+            self:SetAttribute("useOnKeyDown", false)
+            self:SetAttribute("type", "macro")
+            return
+        end
         -- The recent action, on the release
         local pending = self:GetAttribute("ic-recent-pending")
         self:SetAttribute("ic-recent-pending", nil)
@@ -222,6 +338,7 @@ SecureHandlerWrapScript(trigger, "OnClick", trigger, [[
         return false
     end
     self:SetAttribute("type", nil)
+    self:SetAttribute("useOnKeyDown", nil)
     self:SetAttribute("ic-recent-pending", nil)
     -- The combo: every shoulder / trigger held ("L1R1"; none: "R3"), and
     -- the first of them alone (L1, R1, L2, R2), what a combo of several
@@ -243,6 +360,11 @@ SecureHandlerWrapScript(trigger, "OnClick", trigger, [[
     local combo = single or "R3"
     if ring:IsShown() then
         self:SetAttribute("ic-mode", nil)
+        -- (an open held wheel, Ping: R3 again closes it)
+        if ring:GetAttribute("ic-hold") then
+            ring:Hide()
+            return false
+        end
         local wheel = ring:GetAttribute((ring:GetAttribute("ic-active") or "") .. "-wheel")
         local actionType = wheel and self:GetAttribute("ic-combo-" .. combo) == wheel
             and ring:GetAttribute("recent-" .. wheel .. "-type")
@@ -299,6 +421,15 @@ SecureHandlerWrapScript(trigger, "OnClick", trigger, [[
         ring:SetAttribute("ic-sticky", nil)
         ring:SetAttribute("ic-active", ring:GetAttribute("ic-first-" .. key) or key)
         ring:Show()
+        -- (a held wheel, Ping: a tap until the clock says it's held, then open)
+        if ring:GetAttribute("ic-tap-" .. key) then
+            ring:SetAttribute("ic-hold", 1)
+            local clock = self:GetFrameRef("clock")
+            clock:SetAttribute("ic-left", 2)
+            clock:SetAttribute("ic-tick", 0)
+        else
+            ring:SetAttribute("ic-hold", nil)
+        end
     end
     return false
 ]])
@@ -390,15 +521,21 @@ local AIM_SNIPPET = [[
             else
                 slot = x > 0 and 3 or x < 0 and 7 or nil
             end
-            if slot then ring:SetAttribute("ic-sticky", slot) end
+            -- (a held wheel, Ping: only a slot with something on it; a diagonal between two keeps the last)
+            local active = ring:GetAttribute("ic-active")
+            if slot and (not ring:GetAttribute("ic-hold") or ring:GetAttribute(active .. "-type-" .. slot)) then
+                ring:SetAttribute("ic-sticky", slot)
+            end
         end
         local held = false
         for _, key in ipairs(newtable("PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT")) do
             if ring:GetAttribute("ic-dir-" .. key) then held = true end
         end
         -- "Use on release" (the Wheels settings): the stick let go of (no direction held any more), the slot
-        -- it pointed at is used, as the game's own wheel does
-        if not down and not held and (ring:GetAttribute("ic-release") or 0) == 1 then
+        -- it pointed at is used, as the game's own wheel does. A held wheel (Ping) always: as the game's
+        -- ping wheel, letting go of the stick sends the ping
+        if not down and not held
+            and ((ring:GetAttribute("ic-release") or 0) == 1 or ring:GetAttribute("ic-hold")) then
             local sticky = ring:GetAttribute("ic-sticky")
             if sticky then
                 local key = ring:GetAttribute("ic-active")
@@ -645,6 +782,7 @@ SecureHandlerWrapScript(ring, "OnShow", ring, [[
 SecureHandlerWrapScript(ring, "OnHide", ring, [[
     self:ClearBindings()
     self:SetAttribute("ic-waiting", nil)
+    self:SetAttribute("ic-hold", nil)
     for _, key in ipairs(newtable("PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT")) do
         self:SetAttribute("ic-dir-" .. key, nil)
     end
@@ -1066,10 +1204,182 @@ local function UpdateUnitSlots()
     end
 end
 
+---------------------------------------------------------------------------
+-- The Ping wheel's look: the game's own ping wheel (Blizzard_RadialWheel's
+-- RadialWheelFrameTemplate as Blizzard_PingUI shows it with a gamepad),
+-- rebuilt from its atlases and layout: background, the frame of 4 wedges,
+-- the stick's pointer, a wedge per ping (icon 80 out, its name outside it,
+-- the lit wedge's art 20 out, 0.9 scale when not lit), the right stick in
+-- the middle, a 0.2 s fade and slide in. Our ring's own art is hidden
+-- meanwhile (alpha: none of it is set anywhere else).
+---------------------------------------------------------------------------
+local PING_WEDGE_SPACING, PING_SELECT_SPACING = 80, 20
+local PING_INTRO = 0.2
+local pingArt = CreateFrame("Frame", nil, ring)
+pingArt:SetSize(375, 375)
+pingArt:SetPoint("CENTER")
+-- (the game's size, whatever the Wheels' scale; placed where the game would put its wheel)
+pingArt:SetIgnoreParentScale(true)
+pingArt:Hide()
+
+-- Where the game opens its ping wheel: at the cursor (with the pad, where it points), kept on
+-- the screen
+local function PlacePingArt()
+    local scale = UIParent:GetEffectiveScale()
+    pingArt:SetScale(scale)
+    local x, y = GetCursorPosition()
+    local half = pingArt:GetWidth() / 2
+    x = math.min(math.max(x / scale, half), UIParent:GetWidth() - half)
+    y = math.min(math.max(y / scale, half), UIParent:GetHeight() - half)
+    pingArt:ClearAllPoints()
+    pingArt:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+end
+local ownArt = {}
+for _, region in ipairs({ ring:GetRegions() }) do ownArt[#ownArt + 1] = region end
+for _, child in ipairs({ ring:GetChildren() }) do
+    if child ~= pingArt then ownArt[#ownArt + 1] = child end
+end
+
+local function PingTexture(layer, sub, atlas)
+    local t = pingArt:CreateTexture(nil, layer, nil, sub)
+    t:SetPoint("CENTER")
+    if atlas and HasAtlas(atlas) then t:SetAtlas(atlas, true) end
+    return t
+end
+pingArt.background = PingTexture("BACKGROUND", 1, "Radial_Wheel_BG")
+pingArt.frame = PingTexture("OVERLAY", 1)
+pingArt.pointer = PingTexture("OVERLAY", 2, "Radial_Wheel_Select_Pointer")
+pingArt.pointer:Hide()
+-- (the middle: the game's cancel button, the right stick's glyph with a pad)
+pingArt.cancel = PingTexture("OVERLAY", 3, "gamepad-xb-32x-rstick")
+
+pingArt.wedges = {}
+local function PingWedge(n)
+    local w = pingArt.wedges[n]
+    if w then return w end
+    w = CreateFrame("Frame", nil, pingArt)
+    w:SetSize(100, 100)
+    w.selected = w:CreateTexture(nil, "ARTWORK")
+    w.selected:Hide()
+    w.icon = w:CreateTexture(nil, "OVERLAY")
+    w.icon:SetPoint("CENTER")
+    w.text = w:CreateFontString(nil, "OVERLAY", _G.Game18Font and "Game18Font" or "GameFontNormalLarge")
+    w.text:SetJustifyH("CENTER")
+    pingArt.wedges[n] = w
+    return w
+end
+
+-- The wheel for this page's entries (each on its slot: slot s is the game's wedge at that
+-- angle); count: how many, for the frame's art
+local function PingLayout(entries)
+    local list = {}
+    for slot = 1, SLOTS_PER_PAGE do
+        if entries[slot] then list[#list + 1] = slot end
+    end
+    local atlas = "Radial_Wheel_Frame_Count_" .. #list
+    if HasAtlas(atlas) then pingArt.frame:SetAtlas(atlas, true) end
+    pingArt.frame:SetShown(HasAtlas(atlas))
+    local wedgeAtlas = "Radial_Wheel_Select_Wedge_Count_" .. #list
+    for _, w in ipairs(pingArt.wedges) do w:Hide() end
+    local quarter = 0.25 * math.pi
+    for n, slot in ipairs(list) do
+        local entry, w = entries[slot], PingWedge(n)
+        -- (0 .. 2 pi, anticlockwise from the right, as the game's)
+        local angle = SlotAngle(slot) % (2 * math.pi)
+        w.slot, w.angle = slot, angle
+        w:ClearAllPoints()
+        w:SetPoint("CENTER", pingArt, "CENTER", math.cos(angle) * PING_WEDGE_SPACING,
+            math.sin(angle) * PING_WEDGE_SPACING)
+        if HasAtlas(wedgeAtlas) then w.selected:SetAtlas(wedgeAtlas, true) end
+        w.selected:SetRotation(angle)
+        -- (from the wedge's place, as the game's: its inner edge then sits by the middle)
+        w.selected:ClearAllPoints()
+        w.selected:SetPoint("CENTER", w, "CENTER", math.cos(angle) * PING_SELECT_SPACING,
+            math.sin(angle) * PING_SELECT_SPACING)
+        if type(entry.icon) == "string" and HasAtlas(entry.icon) then
+            w.icon:SetAtlas(entry.icon, true)
+        else
+            w.icon:SetTexture(entry.icon or 134400)
+            w.icon:SetSize(48, 48)
+        end
+        w.text:SetText(entry.label)
+        w.text:ClearAllPoints()
+        if angle > quarter and angle <= math.pi - quarter then
+            w.text:SetPoint("BOTTOM", w.icon, "TOP", 0, 10)
+        elseif angle > math.pi - quarter and angle <= math.pi + quarter then
+            w.text:SetPoint("RIGHT", w.icon, "LEFT")
+        elseif angle > math.pi + quarter and angle <= 2 * math.pi - quarter then
+            w.text:SetPoint("TOP", w.icon, "BOTTOM", 0, -10)
+        else
+            w.text:SetPoint("LEFT", w.icon, "RIGHT")
+        end
+        w:Show()
+    end
+end
+
+-- The wedge on `slot` lit (nil: none), as the game's SetSelected
+local function PingSelect(slot)
+    for _, w in ipairs(pingArt.wedges) do
+        local lit = slot ~= nil and w.slot == slot and w:IsShown()
+        w.selected:SetShown(lit)
+        w.icon:SetScale(lit and 1 or 0.9)
+        w.text:SetScale(lit and 1 or 0.9)
+    end
+end
+
+-- The intro (each icon slides 20 out to its place, everything fades in), and the pointer
+-- along the right stick past half way, as the game's ProcessGamepadStickInput
+local function InOutCubic(t)
+    return t < 0.5 and 4 * t * t * t or 1 - (-2 * t + 2) ^ 3 / 2
+end
+pingArt:SetScript("OnUpdate", function(self)
+    -- (the intro starts once the ring shows: opened by R3 it waits a moment, REVEAL_DELAY, as
+    -- the game's waits before its wheel)
+    if ring:GetAlpha() == 0 then self.shownAt = GetTime() end
+    local t = math.min(1, (GetTime() - (self.shownAt or 0)) / PING_INTRO)
+    self:SetAlpha(t)
+    local slide = -20 * (1 - InOutCubic(t))
+    for _, w in ipairs(self.wedges) do
+        if w:IsShown() then
+            w.icon:ClearAllPoints()
+            w.icon:SetPoint("CENTER", math.cos(w.angle) * slide, math.sin(w.angle) * slide)
+        end
+    end
+    local state = C_GamePad and C_GamePad.GetDeviceMappedState
+        and C_GamePad.GetDeviceMappedState(C_GamePad.GetActiveDeviceID())
+    local stick = state and state.sticks and state.sticks[ring:GetAttribute("ic-stick") or 0]
+    local x, y = stick and stick.x or 0, stick and stick.y or 0
+    if x * x + y * y > 0.25 then
+        self.pointer:SetRotation(math.atan2(y, x))
+        self.pointer:Show()
+    else
+        self.pointer:Hide()
+    end
+end)
+
+-- Shown for a held wheel's page (Ping), else our own art
+local function ShowPingArt(entries)
+    local on = entries ~= nil
+    for _, art in ipairs(ownArt) do art:SetAlpha(on and 0 or 1) end
+    if on then
+        PingLayout(entries)
+        PingSelect(nil)
+        if not pingArt:IsShown() then
+            PlacePingArt()
+            pingArt.shownAt = GetTime()
+            pingArt:SetAlpha(0)
+            pingArt:Show()
+        end
+    else
+        pingArt:Hide()
+    end
+end
+
 local function RefreshVisuals()
     local active = ring:GetAttribute("ic-active")
     local entries = ringData[active] or {}
     local info = pageInfo[active]
+    ShowPingArt(info and info.held and entries or nil)
     -- (a page of a group with a name: "Totems · Fire")
     header:SetText(info and (IF.RING_LABELS[info.ring] .. (info.label and (" · " .. info.label) or "")
         .. (info.of > 1 and ("  " .. info.number .. "/" .. info.of) or "")) or "")
@@ -1149,8 +1459,12 @@ local function StickPick()
         return nil
     end
     local best, bestDot
+    local key = ring:GetAttribute("ic-active") or ""
     for index = 1, SLOTS_PER_PAGE do
-        local dot = x * slots[index].dx + y * slots[index].dy
+        -- (the page's own directions: a held wheel's empty slots have none)
+        local dx = ring:GetAttribute(key .. "-dx-" .. index) or slots[index].dx
+        local dy = ring:GetAttribute(key .. "-dy-" .. index) or slots[index].dy
+        local dot = x * dx + y * dy
         if not bestDot or dot > bestDot then
             best, bestDot = index, dot
         end
@@ -1189,6 +1503,10 @@ local function Highlight(pick)
     if pick and pick ~= highlighted and IF.Vibe then IF.Vibe.Fire("wheelTick") end
     highlighted = pick
     local entries = ringData[ring:GetAttribute("ic-active")] or {}
+    if pingArt:IsShown() then
+        PingSelect(pick and entries[pick] and pick or nil)
+        return
+    end
     local slot = pick and slots[pick]
     if slot then
         highlight:ClearAllPoints()
@@ -1284,6 +1602,7 @@ ring:HookScript("OnShow", function()
 end)
 ring:HookScript("OnHide", function()
     highlighted = nil
+    ShowPingArt(nil)
     ShowReagents(nil)
     ShowTooltip(nil)
     SetPrompts(nil, false)
@@ -1373,6 +1692,10 @@ ring:HookScript("OnAttributeChanged", function(_, name, value)
     if entry.equip then Equip(entry.equip) end
 end)
 
+-- Held wheels: up while their R3 combo is held, the pick sent on its release, and this
+-- on a tap (or a release aimed nowhere): Ping's, the game's contextual ping
+local HELD_TAPS = { ping = "/ping" }
+
 local function Rebuild()
     if IF.InCombat() then
         rebuildPending = true
@@ -1417,8 +1740,10 @@ local function Rebuild()
                     local entry = pageLists[number][index]
                     pageEntries[index] = entry
                     local angle = SlotAngle(index)
-                    ring:SetAttribute(key .. "-dx-" .. index, math.cos(angle))
-                    ring:SetAttribute(key .. "-dy-" .. index, math.sin(angle))
+                    -- (a held wheel's empty slot can't be aimed at: the stick goes to the nearest ping)
+                    local dead = HELD_TAPS[ringKey] and not entry
+                    ring:SetAttribute(key .. "-dx-" .. index, dead and 0 or math.cos(angle))
+                    ring:SetAttribute(key .. "-dy-" .. index, dead and 0 or math.sin(angle))
                     ring:SetAttribute(key .. "-type-" .. index, entry and entry.type)
                     ring:SetAttribute(key .. "-value-" .. index, entry and entry.value)
                     ring:SetAttribute(key .. "-phrase-" .. index, entry and entry.phrase)
@@ -1429,15 +1754,19 @@ local function Rebuild()
                 ringData[key] = pageEntries
                 pageOrder[#pageOrder + 1] = key
                 pageInfo[key] = { ring = ringKey, number = number, of = pages, label = labels[number],
-                    empty = entries.empty }
+                    empty = entries.empty, held = HELD_TAPS[ringKey] ~= nil }
                 ring:SetAttribute(key .. "-wheel", ringKey)
                 ring:SetAttribute(key .. "-number", number)
                 ring:SetAttribute(key .. "-of", pages)
             end
             ring:SetAttribute("ic-first-" .. ringKey, ringKey .. 1)
-            wheelOrder[#wheelOrder + 1] = ringKey
-            ring:SetAttribute("wheelpos-" .. ringKey, #wheelOrder)
-            ring:SetAttribute("wheel-" .. #wheelOrder, ringKey)
+            -- (a held wheel, Ping: its tap's action; it is not among the ones L1 / R1 go through)
+            ring:SetAttribute("ic-tap-" .. ringKey, HELD_TAPS[ringKey])
+            if not HELD_TAPS[ringKey] then
+                wheelOrder[#wheelOrder + 1] = ringKey
+                ring:SetAttribute("wheelpos-" .. ringKey, #wheelOrder)
+                ring:SetAttribute("wheel-" .. #wheelOrder, ringKey)
+            end
         end
     end
     ring:SetAttribute("wheel-total", #wheelOrder)
@@ -1504,6 +1833,41 @@ local function StickIndex(name)
     end
 end
 
+-- Plain R3 taken only while it's needed (IF.ApplyRingBindings): while one of the watched buttons
+-- is held (the combos' on it that make no modifier), the wheel is up, or R3 taken that way is still
+-- down (its release ours too). Else it is the game's: its ping. Out of combat only (bindings).
+local plainOwner = CreateFrame("Frame")
+local plainWatch, plainOn = nil, false
+
+local function SetPlain(on)
+    if on == plainOn or IF.InCombat() then return end
+    plainOn = on
+    ClearOverrideBindings(plainOwner)
+    if on then SetOverrideBindingClick(plainOwner, true, KEY, trigger:GetName(), KEY) end
+end
+
+local function PlainWatch(list)
+    plainWatch = list
+    if not list and not IF.InCombat() then
+        plainOn = false
+        ClearOverrideBindings(plainOwner)
+    end
+end
+
+plainOwner:SetScript("OnUpdate", function()
+    if not plainWatch or IF.InCombat() or not IsKeyDown then return end
+    local want = ring:IsShown() or (plainOn and IsKeyDown(KEY))
+    if not want then
+        for _, key in ipairs(plainWatch) do
+            if IsKeyDown(key) then
+                want = true
+                break
+            end
+        end
+    end
+    SetPlain(want and true or false)
+end)
+
 function IF.ApplyRingBindings()
     if IF.InCombat() then
         bindingsPending = true
@@ -1521,13 +1885,21 @@ function IF.ApplyRingBindings()
     -- modifier its held button makes (GamePadEmulate*), or none (R3 alone,
     -- or held with a button that isn't one). Only those are taken: the rest
     -- stay the game's own (R3's ping can't be run for it from here).
+    -- (plain R3: always, for R3 alone; else only for the buttons held with it that make no
+    -- modifier, plainButtons: taken out of combat only while one of them is held, PlainWatch)
     local plain, modifiers = false, {}
+    local plainAlways, plainButtons = false, {}
     for _, combo in ipairs(IF.COMBOS) do
         local key = IF.GetComboRing(combo)
         trigger:SetAttribute("ic-combo-" .. combo, key)
         if key ~= "native" then
             local modifier = COMBO_BUTTONS[combo] and IF.Binds.ModifierOf(COMBO_BUTTONS[combo])
-            if modifier then modifiers[#modifiers + 1] = modifier else plain = true end
+            if modifier then
+                modifiers[#modifiers + 1] = modifier
+            else
+                plain = true
+                if COMBO_BUTTONS[combo] then plainButtons[COMBO_BUTTONS[combo]] = true else plainAlways = true end
+            end
         end
     end
     -- Actions put on R3 presses (the Bindings tab, Binds.SetAction: kept
@@ -1556,7 +1928,12 @@ function IF.ApplyRingBindings()
                 local modifier = B.ModifierOf(key)
                 if modifier then modifiers[#modifiers + 1], any = modifier, true end
             end
-            if not any then plain = true end
+            if not any then
+                plain = true
+                local list = B.HeldList(held)
+                if #list == 0 then plainAlways = true end
+                for _, key in ipairs(list) do plainButtons[key] = true end
+            end
         end
     end
     local function Takes(prefix)
@@ -1571,13 +1948,23 @@ function IF.ApplyRingBindings()
         ring:SetAttribute("ic-btn-" .. binding, GamePadIndex(binding))
     end
     ClearOverrideBindings(trigger)
+    PlainWatch(nil)
     -- Only while the game has the gamepad's focus (Binds.lua): a window
     -- holding it keeps R3 for itself
     if IF.Binds.InGame() and IF.Binds.PadOverrides() then
+        -- Plain R3 is the game's ping. Needed only for buttons held with it (a wheel on RT + R3,
+        -- RT no modifier): out of combat taken only while one of them is held or the wheel is up
+        -- (PlainWatch); into combat, where bindings can't change, taken throughout
+        local dynamic = plain and not plainAlways and not UnitAffectingCombat("player")
         for _, modifier in ipairs(MODIFIERS) do
-            if Takes(modifier) then
+            if Takes(modifier) and not (modifier == "" and dynamic) then
                 SetOverrideBindingClick(trigger, true, modifier .. KEY, trigger:GetName(), modifier .. KEY)
             end
+        end
+        if dynamic then
+            local list = {}
+            for key in pairs(plainButtons) do list[#list + 1] = key end
+            PlainWatch(list)
         end
     end
 end
@@ -1671,8 +2058,18 @@ end
 -- from the first frame.
 local REVEAL_DELAY = 0.2
 local revealToken = 0
+ring:HookScript("OnAttributeChanged", function(_, name, value)
+    if name == "ic-hold" and value == 2 and ring:IsShown() then ring:SetAlpha(1) end
+end)
 ring:HookScript("OnShow", function()
     revealToken = revealToken + 1
+    -- (a held wheel, Ping: shown once the secure clock says it's held, "ic-hold" 2, above; a
+    -- tap never shows it)
+    local info = pageInfo[ring:GetAttribute("ic-active") or ""]
+    if info and info.held then
+        ring:SetAlpha(0)
+        return
+    end
     -- (R3 still down: opened by it)
     if not IsKeyDown or not IsKeyDown("PADRSTICK") then return end
     local token = revealToken

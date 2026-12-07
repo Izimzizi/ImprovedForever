@@ -1,5 +1,7 @@
 # What's new (source: CHANGELOG.md; newest first)
 
+- **Wheel 0.14.0** (unreleased): a Ping wheel on an R3 combo, drawn as the game's own (tap: the game's ping; hold and flick the right stick: Attack, Warning, On My Way, Assist), usable in combat; R3 alone stays the game's ping out of combat when only a combo like RT + R3 has a wheel.
+- **Core 0.22.0** (unreleased): Steam Controller (2026) support: a Steam Input layout, its back buttons L4 / L5 / R4 / R5 bindable, its left trackpad's corners as the touchpad corners, a drawing of it in the Bindings tab.
 - **Core 0.18.0 / Immersion 0.11.0 / Auction 0.9.1 / QuestTracker 0.6.6**: a "What's new" list after an update (a card per module, its changes; General tab button shows it again); settings as a tree of categories with sections and peek-on-change; bind editor shows the bound spell's rank with a rank picker; quest cards, a movable and resizable sidebar, round cooldown tiles with rings, one cinematic world tooltip card, spell tracker mode per spell, muted non-target nameplates, health and power lines in the fishing skill line's look; buy-then-search fix in Auction.
 - **Wiki 0.9.0 / Core 0.16.0 / Auction 0.9.0**: hold the middle mouse button on an item for its Wiki page; spellbook-like search box and filter button with the mouse; empty Wiki pages fixed; the auction house scene removed (classic window only).
 - **Minimap 0.7.1**: labels and alerts explain that Forever's latest update stopped addons reading the minimap, and come back by themselves once it works again.

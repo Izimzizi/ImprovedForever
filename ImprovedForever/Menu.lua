@@ -277,6 +277,9 @@ local NAV = {
     NUMPAD7 = "CORNER:upleft", NUMPAD9 = "CORNER:upright", NUMPAD1 = "CORNER:downleft", NUMPAD3 = "CORNER:downright",
     -- (the same with NumLock off)
     HOME = "CORNER:upleft", PAGEUP = "CORNER:upright", END = "CORNER:downleft", PAGEDOWN = "CORNER:downright",
+    -- (the Steam Controller's back buttons, four keys: only while they are, Pad.lua)
+    NUMPADMULTIPLY = "PADDLE:PADPADDLE1", NUMPADDIVIDE = "PADDLE:PADPADDLE2",
+    NUMPADPLUS = "PADDLE:PADPADDLE3", NUMPADMINUS = "PADDLE:PADPADDLE4",
 }
 -- Held triggers may add modifiers to the keys
 local PREFIXES = { "", "SHIFT-", "CTRL-", "ALT-", "CTRL-SHIFT-", "ALT-SHIFT-", "ALT-CTRL-", "ALT-CTRL-SHIFT-" }
@@ -294,6 +297,12 @@ function menu.Press(name)
     local corner = name:match("^CORNER:(%a+)$")
     if corner then
         if page.OnCorner and not (IF.Recorder and IF.Recorder.IsActive()) then page:OnCorner(corner) end
+        return
+    end
+    -- A back button pressed (the Steam Controller's keys): the page may take it
+    local paddle = name:match("^PADDLE:(%w+)$")
+    if paddle then
+        if page.OnPaddle and not (IF.Recorder and IF.Recorder.IsActive()) then page:OnPaddle(paddle) end
         return
     end
     -- (recording a press: Circle, or the legend's cancel clicked, stops it)
@@ -358,8 +367,9 @@ function menu.BindPad()
     ClearOverrideBindings(frame)
     menu.heldKeys = {}
     for key, name in pairs(NAV) do
-        if name:find("^CORNER:") and not (IF.Touch and IF.Touch.CornerOfKey(key)) then
-            -- (not the corners now: the key stays the game's)
+        if (name:find("^CORNER:") and not (IF.Touch and IF.Touch.CornerOfKey(key)))
+            or (name:find("^PADDLE:") and not IF.PaddleOfKey(key)) then
+            -- (not the corners / back buttons now: the key stays the game's)
         elseif key ~= "ESCAPE" and IsKeyDown and IsKeyDown(key) then
             menu.heldKeys[key] = true
         else

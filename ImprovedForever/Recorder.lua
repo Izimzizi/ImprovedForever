@@ -185,6 +185,12 @@ function R.OnKey(key)
         if info then info.touch, info.cornerKey = IF.Touch.CORNER_SPOT[corner], true end
         return R.OnUp("PADBACK")
     end
+    -- (a Steam Controller's back button, a key from our Steam Input layout: that button, Pad.lua)
+    local paddle = (state == "wait" or state == "again") and IF.PaddleOfKey(key)
+    if paddle then
+        R.OnDown(paddle)
+        return R.OnUp(paddle)
+    end
     if state ~= "wait" then return end
     if key == "ESCAPE" and IF.Binds.ModsNow() == "" then return R.Finish(true) end
     if MODIFIER_KEYS[key] or not (opts and opts.keys and opts.onKey) then return end

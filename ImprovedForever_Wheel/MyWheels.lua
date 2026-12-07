@@ -16,9 +16,9 @@ MW.MAX = 8
 MW.POSITIONS = { "Top", "Top right", "Right", "Bottom right", "Bottom", "Bottom left", "Left", "Top left" }
 
 -- The built-in rings; the wheels are added after them
-local BUILT_IN = { "native", "quest", "consumables", "emotes", "group", "panels" }
+local BUILT_IN = { "native", "ping", "quest", "consumables", "emotes", "group", "panels" }
 -- The built-in wheels, shown before the player's own
-MW.BUILT_IN_WHEELS = { "quest", "consumables", "emotes", "group", "panels" }
+MW.BUILT_IN_WHEELS = { "ping", "quest", "consumables", "emotes", "group", "panels" }
 
 ---------------------------------------------------------------------------
 -- Built-in wheels of other modules: IF.AddBuiltInWheel({ key, label, info,
@@ -106,12 +106,16 @@ end
 
 -- (a chat phrase is its own name: WheelKinds.lua)
 function MW.ActionName(action)
+    local ping = action:match("^ping:(%d+)$")
+    if ping then return (IF.PingInfo(ping)) end
     local phrase = IF.WheelKinds.PhraseText(action)
     if phrase then return phrase end
     return (IF.ActionInfo(action))
 end
 
 function MW.ActionIcon(action)
+    local ping = action:match("^ping:(%d+)$")
+    if ping then return select(2, IF.PingInfo(ping)) end
     if IF.WheelKinds.PhraseText(action) then return IF.WheelKinds.PHRASE_ICON end
     return select(2, IF.ActionInfo(action))
 end
@@ -235,6 +239,12 @@ end
 ---------------------------------------------------------------------------
 function MW.Wheels(all)
     local wheels = {
+        -- (held, not opened: Ring.lua's trigger; so on an R3 combo only)
+        { key = "ping", label = IF.RING_LABELS.ping, builtin = true, max = 8, held = true,
+            info = "The game's ping wheel, where you point. Tap its button for the ping the game picks; hold it a"
+                .. " moment and the wheel opens and stays open: flick the right stick to a ping, letting go of the"
+                .. " stick sends it. Circle or the button again closes it. Works in combat. Goes on an R3 combo"
+                .. " only." },
         { key = "quest", label = IF.RING_LABELS.quest, builtin = true, max = IF.MAX_SLOTS,
             info = "Fills itself from your bags: the items a quest has you use, then the ones that start a"
                 .. " quest. An item leaves once its quest is done. Nothing to set here but its hotkey." },
@@ -291,6 +301,11 @@ end
 function MW.LiveSlots(wheel)
     local slots = {}
     local entries = IF.RingBuilders[wheel.key] and IF.RingBuilders[wheel.key]() or {}
+    -- (a wheel of set places: each where it is)
+    if entries.fixed then
+        for i = 1, entries.fixed do slots[i] = entries[i] and (entries[i].action or entries[i].value) end
+        return slots
+    end
     local n = 0
     for _, group in ipairs(entries.groups or { entries }) do
         for _, entry in ipairs(group) do
@@ -452,13 +467,18 @@ B.AddSource(function()
         list[#list + 1] = {
             id = "wheel:" .. key, label = wheel.label .. " wheel", group = "Wheels", tab = "wheel",
             icon = IF.TEX .. "ic_event_wheel", context = "world",
-            tip = "Opens the wheel (pressed again: closes it). On " .. IF.ButtonName("RS")
+            tip = wheel.held and ("Tap: the ping the game picks. Hold: the ping wheel opens and stays open; flick"
+                .. " the right stick to a ping, letting go of the stick sends it. On " .. IF.ButtonName("RS")
+                .. " or a shoulder / trigger + " .. IF.ButtonName("RS") .. " only.")
+                or ("Opens the wheel (pressed again: closes it). On " .. IF.ButtonName("RS")
                 .. " or a shoulder / trigger + " .. IF.ButtonName("RS") .. ", " .. IF.ButtonName("RS")
-                .. " twice uses its last action again.",
+                .. " twice uses its last action again."),
             -- R3 combos (Ring.lua), a crossbar slot (Native.lua: a macro of
             -- ours that opens it), or any press an override binding can go on
             accepts = function(spec)
                 local _, _, double = B.Parse(spec)
+                -- (a held wheel: its release is R3's)
+                if wheel.held then return B.SpecCombo(spec) ~= nil end
                 return B.SpecCombo(spec) ~= nil or IF.Native.SlotOf(spec) ~= nil
                     or (not double and B.KeyOf(spec) ~= nil)
             end,

@@ -454,11 +454,40 @@ IF.OnLogin(function()
     end)
 end)
 
+-- The Steam Controller (2026) under Steam Input (General tab): the game sees an Xbox pad, and
+-- what that pad lacks comes as keys from our Steam Input layout (docs/steam-input): the left
+-- trackpad's corners as the touchpad corners' numpad keys (Touchpad.lua), the four back
+-- buttons as the numpad's / * - +. Each back button is bound as the game's paddle
+-- (PADPADDLE1-4, SDL's order: right upper, left upper, right lower, left lower), pressed
+-- through its key.
+function IF.SteamController()
+    return IF.db ~= nil and IF.db.steamController == true
+end
+
+IF.PADDLE_KEYS = {
+    PADPADDLE1 = "NUMPADMULTIPLY", PADPADDLE2 = "NUMPADDIVIDE",
+    PADPADDLE3 = "NUMPADPLUS", PADPADDLE4 = "NUMPADMINUS",
+}
+local STEAM_PADDLE_NAMES = { PADPADDLE1 = "R4", PADPADDLE2 = "L4", PADPADDLE3 = "R5", PADPADDLE4 = "L5" }
+
+-- The key a button's press comes as: a back button's under the Steam Controller, else the button
+function IF.PressKey(button)
+    return IF.SteamController() and IF.PADDLE_KEYS[button] or button
+end
+
+-- The back button a key stands for (the Steam Controller's), or nil
+function IF.PaddleOfKey(key)
+    if not IF.SteamController() then return nil end
+    for paddle, k in pairs(IF.PADDLE_KEYS) do
+        if k == key then return paddle end
+    end
+end
+
 -- A button's name as printed on the pad in use ("Cross", "A", "B"...)
 function IF.ButtonName(key)
     key = IF.PAD_KEY[key] or key
     local paddle = key:match("^PADPADDLE(%d)$")
-    if paddle then return "Paddle " .. paddle end
+    if paddle then return IF.SteamController() and STEAM_PADDLE_NAMES[key] or ("Paddle " .. paddle) end
     return NAMES[IF.PadStyle()][key] or COMMON_NAMES[key] or key
 end
 

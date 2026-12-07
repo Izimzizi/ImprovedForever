@@ -55,6 +55,27 @@
   "seen": 100026585,
   "status": "resolved"
  },
+ "100028810": {
+  "date": "2026-12-07",
+  "note": "blocked actions blamed other addons; told player",
+  "project": "improved-forever",
+  "seen": 100082366,
+  "status": "resolved"
+ },
+ "100038207": {
+  "date": "2026-12-07",
+  "note": "asked QuestTracker version + taint log; SetPropagateMouseClicks not in our code",
+  "project": "improved-forever",
+  "seen": 100082362,
+  "status": "noted"
+ },
+ "100039005": {
+  "date": "2026-12-07",
+  "note": "blocked actions blamed other addons; told player",
+  "project": "improved-forever",
+  "seen": 100082365,
+  "status": "resolved"
+ },
  "100043300": {
   "date": "2026-12-04",
   "note": "same fix, Core 0.21.1",
@@ -62,12 +83,54 @@
   "seen": 100043300,
   "status": "fixed"
  },
+ "100058739": {
+  "date": "2026-12-07",
+  "note": "blocked actions blamed other addons; told player",
+  "project": "improved-forever",
+  "seen": 100082363,
+  "status": "resolved"
+ },
  "100062336": {
   "date": "2026-12-04",
   "note": "warrior stance / rogue stealth paged bars: Square game's own press; Core 0.21.1",
   "project": "improved-forever",
   "seen": 100062336,
   "status": "fixed"
+ },
+ "100064303": {
+  "date": "2026-12-07",
+  "note": "asked versions + taint log (SetPreferredGamepadInteractTarget on map close)",
+  "project": "improved-forever",
+  "seen": 100082361,
+  "status": "noted"
+ },
+ "100065231": {
+  "date": "2026-12-07",
+  "note": "asked error text + Wheel version",
+  "project": "improved-forever",
+  "seen": 100082360,
+  "status": "noted"
+ },
+ "100076278": {
+  "date": "2026-12-07",
+  "note": "asked which settings changed",
+  "project": "improved-forever-immersion",
+  "seen": 100082359,
+  "status": "noted"
+ },
+ "100076279": {
+  "date": "2026-12-07",
+  "note": "asked which settings changed",
+  "project": "improved-forever",
+  "seen": 100082357,
+  "status": "noted"
+ },
+ "100080222": {
+  "date": "2026-12-07",
+  "note": "fixed in Immersion 0.15.0, told player",
+  "project": "improved-forever-immersion",
+  "seen": 100082356,
+  "status": "resolved"
  },
  "8649281": {
   "date": "2026-11-17",

@@ -62,6 +62,13 @@
   "seen": 100082366,
   "status": "resolved"
  },
+ "100033478": {
+  "date": "2026-12-07",
+  "note": "Keep for quests to come switch, Junk 0.8.2",
+  "project": "improved-forever-junk",
+  "seen": 100033478,
+  "status": "fixed"
+ },
  "100038207": {
   "date": "2026-12-07",
   "note": "asked QuestTracker version + taint log; SetPropagateMouseClicks not in our code",
@@ -104,12 +111,26 @@
   "seen": 100082361,
   "status": "noted"
  },
+ "100064609": {
+  "date": "2026-12-07",
+  "note": "Chat fades when idle switch, Immersion 0.16.0",
+  "project": "improved-forever-immersion",
+  "seen": 100064609,
+  "status": "fixed"
+ },
  "100065231": {
   "date": "2026-12-07",
   "note": "asked error text + Wheel version",
   "project": "improved-forever",
   "seen": 100082360,
   "status": "noted"
+ },
+ "100066252": {
+  "date": "2026-12-07",
+  "note": "vendor-price warning, Auction 0.11.0",
+  "project": "improved-forever-auction",
+  "seen": 100066252,
+  "status": "fixed"
  },
  "100076278": {
   "date": "2026-12-07",
@@ -629,6 +650,13 @@
   "seen": 8734950,
   "status": "resolved"
  },
+ "8734887": {
+  "date": "2026-12-07",
+  "note": "nameplate quest mark + bar only in combat, Immersion 0.16.0",
+  "project": "improved-forever-immersion",
+  "seen": 8746117,
+  "status": "fixed"
+ },
  "8736558": {
   "date": "2026-11-25",
   "note": "asked for more info 2026-11-25 (/if report, screenshot, which part)",
@@ -663,6 +691,20 @@
   "project": "improved-forever",
   "seen": 100005535,
   "status": "noted"
+ },
+ "8764804": {
+  "date": "2026-12-07",
+  "note": "PvP badge on target header, Immersion 0.16.0",
+  "project": "improved-forever-immersion",
+  "seen": 8764804,
+  "status": "fixed"
+ },
+ "8768199": {
+  "date": "2026-12-07",
+  "note": "sell quantity (X / click), Auction 0.11.0",
+  "project": "improved-forever-auction",
+  "seen": 8768199,
+  "status": "fixed"
  },
  "8768628": {
   "date": "2026-12-04",

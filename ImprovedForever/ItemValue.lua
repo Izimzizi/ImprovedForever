@@ -26,6 +26,7 @@ IV.PROFIT_SHARE = 1.25         -- "worth more": over a vendor's pay by a quarter
 
 local DEFAULTS = {
     auto = true,               -- the verdict marks junk by itself (off: greys and the player's marks only)
+    keepFutureQuests = true,   -- an item for a quest not taken yet is kept (off: judged as any, its note stays)
 }
 
 function IV.Settings()
@@ -186,7 +187,7 @@ local function QuestReason(itemID, name, bag, slot)
     end
     -- (a quest still to do: not done, for this race and class)
     for _, q in ipairs(related or {}) do
-        if GD.QuestOpen(q) then return "For " .. QuestTitle(q) .. ", a quest still to do" end
+        if GD.QuestOpen(q) then return "For " .. QuestTitle(q) .. ", a quest still to do", true end
     end
 end
 
@@ -383,8 +384,13 @@ function IV.Judge(bag, slot, opts)
 
     if e.mark == "keep" then return done("keep", "Kept by you", "Marked") end
     -- (a quest's item before the player's junk mark: never junk while needed)
-    local quest = QuestReason(id, name, bag, slot)
-    if quest then return done("keep", quest, "Quest") end
+    local quest, future = QuestReason(id, name, bag, slot)
+    if quest and not (future and not IV.Settings().keepFutureQuests) then return done("keep", quest, "Quest") end
+    -- (a quest still to do, kept off: judged as any item, the note after its reason)
+    if quest then
+        local inner = done
+        done = function(verdict, why, tag, rank) return inner(verdict, why .. " (" .. quest .. ")", tag, rank) end
+    end
     if e.mark == "junk" then return done("junk", "Marked as junk by you", "Marked", 0) end
     if IF.Upgrades and e.link and IF.Upgrades.IsUpgrade(e.link, bag, slot, true) then
         local _, needLevel = IF.Upgrades.Gain(e.link, bag, slot, true)

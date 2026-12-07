@@ -1,5 +1,9 @@
 # Changelog
 
+## Junk 0.8.2
+
+- New: "Keep for quests to come" (Junk tab). Off: an item for a quest you can still do but haven't taken yet can be junk or sold; its note still names the quest.
+
 ## Auction 0.11.0
 
 - New: Sell tab: choose how many to put up. X (or a click on the profit line, right-click goes back) steps one, a stack, all.

@@ -508,6 +508,23 @@ function ST.Build(parent)
         BY.Render()
     end)
     left.duration = duration
+    -- (the profit line, where the quantity shows: clicked, the next amount; right-click the one before)
+    local quantity = K.NewFrame("Button", nil, receipt)
+    quantity:SetPoint("TOPLEFT", 0, -23)
+    quantity:SetPoint("TOPRIGHT", 0, -23)
+    quantity:SetHeight(20)
+    quantity:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    quantity:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    quantity:SetScript("OnClick", function(_, button) ST.StepQuantity(button == "RightButton" and -1 or 1) end)
+    quantity:SetScript("OnEnter", function(self)
+        if not (P and P.entry and P.entry.auction and P.entry.count > 1) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Quantity: " .. P.qty .. " of " .. P.entry.count, 1, 1, 1)
+        GameTooltip:AddLine("Click: one, a stack, all. Right-click: back.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    quantity:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    left.quantity = quantity
     local rule = receipt:CreateTexture(nil, "ARTWORK")
     rule:SetHeight(1)
     rule:SetPoint("TOPLEFT", 0, -37)
@@ -604,8 +621,38 @@ end
 
 -- Posting, from the popup's Cross (the server wants a hardware event); a
 -- price the server warns about: a second popup, its Cross posts it
+local Post
 local function DoPost(e)
     if not StillThere(e) or IF.InCombat() then return end
+    -- (under what a vendor pays each: asked first, its Cross posts it; the
+    -- server's own price warning, if any, comes after)
+    if e.vendor and e.vendor > 0 and P.price < e.vendor then
+        local duration, qty, price = P.duration, P.qty, P.price
+        P.pending = true
+        IF.AuctionConfirm.Show({
+            title = "Below the vendor price", over = BY.window,
+            icon = e.icon, count = qty, name = e.name or "item", quality = e.quality,
+            sub = "|cffff7a5cA vendor pays " .. A.Money(e.vendor) .. " each for this|r",
+            lines = { { "Price each", A.Money(price) }, { "Duration", DURATIONS[duration] } },
+            total = { "Sell it for less than a vendor?", A.Money(price * qty) },
+            accept = "Post anyway",
+            onAccept = function()
+                if not StillThere(e) then return end
+                P.pending = nil
+                Post(e)
+                BY.Render()
+            end,
+            onCancel = function()
+                if P then P.pending = nil end
+                BY.Render()
+            end,
+        })
+        return
+    end
+    Post(e)
+end
+
+function Post(e)
     local duration, qty, price = P.duration, P.qty, P.price
     local needsConfirm
     if e.commodity then
@@ -799,7 +846,9 @@ local function RenderLeft()
     end
     if market then parts[#parts + 1] = "usually " .. A.Money(market) end
     left.info:SetText(table.concat(parts, "   ·   "))
-    left.warn:SetText(P.message or P.warn or "")
+    local below = e.auction and e.vendor and e.vendor > 0 and P.price < e.vendor
+        and ("|cffff7a5cBelow the vendor price: a vendor pays " .. A.Money(e.vendor) .. " each|r") or nil
+    left.warn:SetText(P.message or below or P.warn or "")
     -- The group's height: what it shows, so it sits in the middle
     local warnH = left.warn:GetText() ~= "" and (10 + left.warn:GetStringHeight()) or 0
     left.group:SetHeight(left.price:GetStringHeight() + 8 + left.preset:GetStringHeight() + warnH)
@@ -847,6 +896,7 @@ function ST.Hints()
         parts[#parts + 1] = Glyph("DPAD_LR") .. " Price"
         parts[#parts + 1] = Glyph("LB") .. " " .. Glyph("RB") .. " Duration"
         parts[#parts + 1] = Glyph("Y") .. " Suggested"
+        if e.count > 1 then parts[#parts + 1] = Glyph("X") .. " Quantity" end
     end
     parts[#parts + 1] = Glyph("DPAD_UD") .. " Item"
     parts[#parts + 1] = Glyph("LT") .. " " .. Glyph("RT") .. " Section"
@@ -907,6 +957,8 @@ function ST.Press(name, fast)
         P.duration = math.max(1, math.min(#DURATIONS, P.duration + (name == "RB" and 1 or -1)))
         -- (kept: the next sale starts at it)
         S().duration = P.duration
+    elseif name == "X" then
+        ST.StepQuantity(1)
     elseif name == "Y" then
         if P.presets and #P.presets > 0 then
             local at = 0
@@ -929,6 +981,23 @@ function ST.Press(name, fast)
     P.message = nil
     BY.Render()
     return true
+end
+
+-- How many to put up: one, a stack, all (the next; dir -1: the one before)
+function ST.StepQuantity(dir)
+    local e = P and P.entry
+    if not (e and e.auction) then return end
+    local steps = { 1 }
+    for _, n in ipairs({ math.min(e.stack or 1, e.count), e.count }) do
+        if n > steps[#steps] then steps[#steps + 1] = n end
+    end
+    local at = 1
+    for i, n in ipairs(steps) do
+        if n <= P.qty then at = i end
+    end
+    P.qty = steps[(at - 1 + dir) % #steps + 1]
+    P.message = nil
+    BY.Render()
 end
 
 -- The mouse's buttons in the window's bottom band: none (the hold box

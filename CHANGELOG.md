@@ -1,5 +1,10 @@
 # Changelog
 
+## Auction 0.11.0
+
+- New: Sell tab: choose how many to put up. X (or a click on the profit line, right-click goes back) steps one, a stack, all.
+- New: Sell tab: a price under what a vendor pays shows a warning under the price, and posting asks first ("Below the vendor price", Cross posts anyway).
+
 ## Immersion 0.15.0
 
 - New: Sidebar: right (Body tab). Moves the quest, tooltip and buff cards away from the screen's left edge, for ultrawide screens where they started far from the middle.

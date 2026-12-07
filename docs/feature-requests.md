@@ -97,6 +97,27 @@ r/classicwowplus `1x5o7l2`.
   mouse like other gamepad addons (trackpads). We don't: every module but Controller and Wheel
   is mouse usable. Worth a reply.
 
+### CurseForge requests (2026-12-07 triage)
+Asked on the project pages' comments; thread ID in brackets. Not promised unless noted.
+- **Healer Immersion** (`100065086`, `100011113`, `8742984`, `8730103`): healing prediction on the
+  party cards, a bigger health bar or the portrait off, party frame size, a better way to pick
+  members. Healing prediction was "noted" publicly (`8733453`).
+- **Totem bar on the Immersion bar** (`100035270`, `8730103`): "noted" publicly. The Wheel has a
+  Totems preset already.
+- **Auction**: a search box and sort by highest (`100019424`), the price spread of the listings
+  ("5 at 3s, 50 at 6s...", `8740124`), the item tooltip overlapping the window (`100004180`),
+  data from Auctionator / TSM so the AH isn't scanned twice (`8758493`: needs their API).
+- **Junk list**: every bag item minus quest items, cheapest first (`8698916`, "noted" publicly).
+  Careful: Sell All must keep selling only the junk, not this list.
+- **Chat phrases on a wheel** (`8778099`): same as "Common chat phrases on a wheel" above.
+- **Wheel**: a Group wheel with its own abilities, emotes on several pages (`8782263`).
+- **Spell tracker: talent procs** (`100012514`, e.g. Missile Barrage).
+- **Gyro cast for fishing** (`8726799`): see Motion controls above.
+- **Peek map**: with OpenMaps (`8739980`), bindable to a key in the game's keybinds (`100023133`).
+- **Fishing interact button** on the pad's outer button (`8784241`); **Legion Go 2 trackpad** (`8785550`).
+- **Quest cards**: where the quest arrow went from the target header, padding flush to the edge
+  (`8747608`).
+
 ### Not possible from an addon (answered, no plan)
 - Remap physical buttons (Switch Pro A/B swap) while keeping the on-screen layout
   (u/ufointrovert, pgpi1ko): happens before the game; only `/if buttons` labels.
@@ -110,6 +131,9 @@ r/classicwowplus `1x5o7l2`.
   only adds names. Answered.
 - Normal-looking action bars instead of the controller UI (u/madpropz, pgow8uv): that's the
   game's UI; ConsolePort for another layout. Answered.
+- Movable normal action bars (u/VegaNavarre, `100034090`): same answer as madpropz above; the
+  game's gamepad bars.
+- Vibrate when the bobber splashes (`100053482`, `8782317`): Forever fires no event for it.
 - First person view with weapons and spell effects (u/Real_Batu_Rem, pgspnk7, not answered):
   out of scope, the camera / model rendering isn't an addon's.
 

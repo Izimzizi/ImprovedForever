@@ -119,37 +119,12 @@ local function SlowCamera()
     end
 end
 
--- After the ring closes the right stick is often still pushed: the speed
--- comes back once it is near the middle (at most RELEASE_MAX), so the
--- camera doesn't jump.
-local RELEASE_SQ, RELEASE_MAX = 0.2 * 0.2, 0.5
-local function AimStickPushed()
-    if not (C_GamePad and C_GamePad.GetDeviceMappedState) then return false end
-    local ok, state = pcall(C_GamePad.GetDeviceMappedState, C_GamePad.GetActiveDeviceID())
-    local stick = ok and type(state) == "table" and state.sticks and state.sticks[ring:GetAttribute("ic-stick") or 0]
-    return stick and stick.x and stick.y and stick.x * stick.x + stick.y * stick.y > RELEASE_SQ or false
-end
-
-local cameraWait = CreateFrame("Frame", nil, UIParent)
-cameraWait:Hide()
-cameraWait:SetScript("OnUpdate", function(self, elapsed)
-    self.held = (self.held or 0) + elapsed
-    if self.held >= RELEASE_MAX or not AimStickPushed() then
-        self:Hide()
-        RestoreCamera()
-    end
-end)
-ring:HookScript("OnShow", function()
-    cameraWait:Hide()
-    SlowCamera()
-end)
-ring:HookScript("OnHide", function()
-    cameraWait.held = 0
-    cameraWait:Show()
-end)
-cameraWait:RegisterEvent("PLAYER_REGEN_ENABLED")
-cameraWait:RegisterEvent("PLAYER_LOGOUT")
-cameraWait:SetScript("OnEvent", function(_, event)
+local cameraWatch = CreateFrame("Frame")
+ring:HookScript("OnShow", SlowCamera)
+ring:HookScript("OnHide", RestoreCamera)
+cameraWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
+cameraWatch:RegisterEvent("PLAYER_LOGOUT")
+cameraWatch:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGOUT" or not ring:IsShown() then RestoreCamera() end
 end)
 IF.OnLogin(RestoreCamera)

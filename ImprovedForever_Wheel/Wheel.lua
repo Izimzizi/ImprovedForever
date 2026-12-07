@@ -11,9 +11,9 @@ IF.WHEEL_FONT = (locale == "ruRU" or locale == "koKR" or locale == "zhCN" or loc
 
 IF.AddModule({ key = "wheel", label = "Wheels", icon = IF.TEX .. "ic_mod_wheel", addon = ... })
 
-IF.RINGS = { "native", "quest", "consumables", "emotes", "group", "panels" }
-IF.RING_LABELS = { native = "Native (Look Here)", quest = "Quest Items", consumables = "Consumables", emotes = "Emotes",
-    group = "Group", panels = "Improved Forever" }
+IF.RINGS = { "native", "ping", "quest", "consumables", "emotes", "group", "panels" }
+IF.RING_LABELS = { native = "Native (Look Here)", ping = "Ping", quest = "Quest Items", consumables = "Consumables",
+    emotes = "Emotes", group = "Group", panels = "Improved Forever" }
 
 local DEFAULT_COMBOS = { R3 = "native", L1 = "quest", L2 = "emotes", R1 = "consumables", R2 = "native" }
 

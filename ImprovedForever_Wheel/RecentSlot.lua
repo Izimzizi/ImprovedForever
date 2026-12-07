@@ -293,11 +293,12 @@ local function Refresh(force)
     if combo == shownCombo and not force then return end
     shownCombo = combo
     local wheel = IF.GetComboRing(combo)
-    if not wheel or wheel == "native" then
+    -- (Ping keeps no recent action: as nothing)
+    if not wheel or wheel == "native" or wheel == "ping" then
         -- Nothing on this combo: R3 alone's wheel then, else hidden
         wheel = IF.GetComboRing("R3")
         combo = "R3"
-        if (not wheel or wheel == "native") and not slot.editing then
+        if (not wheel or wheel == "native" or wheel == "ping") and not slot.editing then
             slot:Hide()
             return
         end

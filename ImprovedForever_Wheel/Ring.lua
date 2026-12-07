@@ -396,14 +396,20 @@ SecureHandlerWrapScript(aim, "OnClick", aim, [[
     if ring:IsShown() then
         -- (springing back, the stick keeps its angle: read it well in, so a
         -- release still takes the slot it was last on)
-        local held = ring:RunAttribute("ic-pick-body", down and 0.12 or 0.5)
-        local pick = down and held or ring:RunAttribute("ic-pick-body", 0.06)
+        local pick = ring:RunAttribute("ic-pick-body", down and 0.12 or 0.06)
         if pick then
             ring:SetAttribute("ic-sticky", pick)
         end
-        -- "Use on release" (the Wheels settings): the stick let go of (no direction held any more), the
-        -- slot it pointed at is used, as the game's own wheel does
-        if not down and not held and (ring:GetAttribute("ic-release") or 0) == 1 then
+        -- The directions held now, from their own presses and releases: how
+        -- far out the stick reads at a release depends on the game's thresholds
+        ring:SetAttribute("ic-dir-" .. button, down and true or nil)
+        local held = false
+        for _, key in ipairs(newtable("PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT")) do
+            if ring:GetAttribute("ic-dir-" .. key) then held = true end
+        end
+        -- "Use on release" (the Wheels settings): the stick let go of (no direction held any more, and
+        -- not still out at the rim), the slot it pointed at is used, as the game's own wheel does
+        if not down and not held and not ring:RunAttribute("ic-pick-body", 0.8) and (ring:GetAttribute("ic-release") or 0) == 1 then
             local sticky = ring:GetAttribute("ic-sticky")
             if sticky then
                 local key = ring:GetAttribute("ic-active")
@@ -642,6 +648,9 @@ SecureHandlerWrapScript(ring, "OnShow", ring, [[
 SecureHandlerWrapScript(ring, "OnHide", ring, [[
     self:ClearBindings()
     self:SetAttribute("ic-waiting", nil)
+    for _, key in ipairs(newtable("PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT")) do
+        self:SetAttribute("ic-dir-" .. key, nil)
+    end
 ]])
 
 -- Out of combat a held shoulder is taken as soon as it's let go, not only

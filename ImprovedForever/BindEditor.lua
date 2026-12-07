@@ -46,25 +46,41 @@ local LIST_W = 310
 -- controller DRAWN_W of its width, the rest see-through; ART_PAD clear on
 -- each side; up to MAX_SCALE)
 local ART_W, ART_H, DRAWN_W, MAX_SCALE = 512, 256, 400, 1.8
+local DRAWN_W_STEAM = 370
 local PRESS_H, RUNS_H, MSG_H, TIP_H, ART_PAD = 20, 22, 20, 54, 48
 local ART_TOP = PRESS_H + 6
 
 -- Its buttons: where they sit on the drawing (its pixels, y down), their
--- glyph's size; the touchpad's corners (region) in its recess
+-- glyph's size; the touchpad's corners (region) in its recess. steam: the
+-- place on the Steam Controller's drawing (ic_controller_steam), which has
+-- the corners on its left trackpad and the back buttons (PADPADDLE1-4, Pad.lua)
+-- as tabs off its grips; a spot with no steam place isn't on it
 local SPOTS = {
-    { key = "PADLTRIGGER", x = 148, y = 22 }, { key = "PADRTRIGGER", x = 364, y = 22 },
-    { key = "PADLSHOULDER", x = 148, y = 56 }, { key = "PADRSHOULDER", x = 364, y = 56 },
-    { key = "PADDUP", x = 128, y = 80, size = 28 }, { key = "PADDDOWN", x = 128, y = 140, size = 28 },
-    { key = "PADDLEFT", x = 98, y = 110, size = 28 }, { key = "PADDRIGHT", x = 158, y = 110, size = 28 },
-    { key = "PAD4", x = 384, y = 80, size = 28 }, { key = "PAD1", x = 384, y = 140, size = 28 },
-    { key = "PAD3", x = 354, y = 110, size = 28 }, { key = "PAD2", x = 414, y = 110, size = 28 },
-    { key = "PADLSTICK", x = 196, y = 158, size = 38 }, { key = "PADRSTICK", x = 316, y = 158, size = 38 },
-    { key = "PADBACK", x = 256, y = 96, size = 40 },
-    { key = "TOUCH:upleft", region = "upleft", x = 232, y = 84, size = 20 },
-    { key = "TOUCH:upright", region = "upright", x = 280, y = 84, size = 20 },
-    { key = "TOUCH:downleft", region = "downleft", x = 232, y = 108, size = 20 },
-    { key = "TOUCH:downright", region = "downright", x = 280, y = 108, size = 20 },
-    { key = "PADSOCIAL", x = 178, y = 74, size = 24 }, { key = "PADFORWARD", x = 334, y = 74, size = 24 },
+    { key = "PADLTRIGGER", x = 148, y = 22, steam = { 168, 26, 26 } },
+    { key = "PADRTRIGGER", x = 364, y = 22, steam = { 344, 26, 26 } },
+    { key = "PADLSHOULDER", x = 148, y = 56, steam = { 168, 49, 18 } },
+    { key = "PADRSHOULDER", x = 364, y = 56, steam = { 344, 49, 18 } },
+    { key = "PADDUP", x = 128, y = 80, size = 28, steam = { 165, 75, 16 } },
+    { key = "PADDDOWN", x = 128, y = 140, size = 28, steam = { 165, 109, 16 } },
+    { key = "PADDLEFT", x = 98, y = 110, size = 28, steam = { 148, 92, 16 } },
+    { key = "PADDRIGHT", x = 158, y = 110, size = 28, steam = { 182, 92, 16 } },
+    { key = "PAD4", x = 384, y = 80, size = 28, steam = { 347, 74, 16 } },
+    { key = "PAD1", x = 384, y = 140, size = 28, steam = { 347, 109, 16 } },
+    { key = "PAD3", x = 354, y = 110, size = 28, steam = { 330, 92, 16 } },
+    { key = "PAD2", x = 414, y = 110, size = 28, steam = { 364, 92, 16 } },
+    { key = "PADLSTICK", x = 196, y = 158, size = 38, steam = { 213, 113, 26 } },
+    { key = "PADRSTICK", x = 316, y = 158, size = 38, steam = { 299, 113, 26 } },
+    { key = "PADBACK", x = 256, y = 96, size = 40, steam = { 203, 70, 16 } },
+    { key = "TOUCH:upleft", region = "upleft", x = 232, y = 84, size = 20, steam = { 185, 154, 16 } },
+    { key = "TOUCH:upright", region = "upright", x = 280, y = 84, size = 20, steam = { 215, 154, 16 } },
+    { key = "TOUCH:downleft", region = "downleft", x = 232, y = 108, size = 20, steam = { 185, 184, 16 } },
+    { key = "TOUCH:downright", region = "downright", x = 280, y = 108, size = 20, steam = { 215, 184, 16 } },
+    { key = "PADSOCIAL", x = 178, y = 74, size = 24 },
+    { key = "PADFORWARD", x = 334, y = 74, size = 24, steam = { 309, 70, 16 } },
+    { key = "PADPADDLE2", x = 0, y = 0, size = 22, steam = { 96, 154, 18 } },
+    { key = "PADPADDLE4", x = 0, y = 0, size = 22, steam = { 93, 192, 18 } },
+    { key = "PADPADDLE1", x = 0, y = 0, size = 22, steam = { 416, 154, 18 } },
+    { key = "PADPADDLE3", x = 0, y = 0, size = 22, steam = { 419, 192, 18 } },
 }
 local SPOT = {}
 local HOLDKEY = {}
@@ -101,8 +117,14 @@ local function SteamPad()
     return touch.HasCorners() and not touch.ClickIsPad()
 end
 
+-- The Steam Controller's drawing (General tab, Pad.lua)
+local function SteamArt()
+    return IF.SteamController()
+end
+
 -- Where a button is drawn (the drawing's pixels) and its size
 local function Pos(s)
+    if SteamArt() and s.steam then return s.steam[1], s.steam[2], s.steam[3] or s.size or 30 end
     if s.key == "PADBACK" and SteamPad() then
         local create = SPOT.PADSOCIAL
         return create.x, create.y, create.size
@@ -111,6 +133,8 @@ local function Pos(s)
 end
 
 local function Visible(s)
+    if SteamArt() then return s.steam ~= nil end
+    if s.key:find("^PADPADDLE") then return false end
     if s.region then return HasTouchpad() end
     if s.key == "PADBACK" then return not touch.ClickIsPad() end
     if s.key == "PADSOCIAL" then return not SteamPad() end
@@ -718,6 +742,8 @@ function P:Layout()
     local keys = KeyView()
     local art = keys and f.kb or f.art
     local artW, artH, drawn = ART_W, ART_H, DRAWN_W
+    -- (the Steam Controller's back buttons stand out past its grips)
+    if SteamArt() then drawn = DRAWN_W_STEAM end
     if keys then artW, artH, drawn = KB_W, KB_H, KB_W end
     local scale = math.min(MAX_SCALE, (w - 2 * ART_PAD) / drawn, (h - ART_TOP - 8 - RUNS_H - MSG_H - TIP_H) / artH)
     local height = artH * scale
@@ -1133,6 +1159,35 @@ function P:OnCorner(region)
     c.cursor = key
     c.picked[#c.picked + 1] = key
     c.set[key] = true
+    self:ComposeSave()
+    menu.Render()
+end
+
+-- A back button pressed (the Steam Controller's, a key from our layout, Pad.lua): while binding
+-- with the pad it is the button pressed (after the ones picked to hold), bound at once; not
+-- binding, the card picked starts its binding onto it
+function P:OnPaddle(key)
+    if self.popup or KeysOnly() then return end
+    if not (SPOT[key] and Visible(SPOT[key])) then return end
+    if not self.compose then
+        local e = self:Entry()
+        if not e or e.header then return end
+        self:Bind()
+        if not self.compose then return menu.Render() end
+    end
+    local c = self.compose
+    -- (a corner or another back button picked last: this one in its place)
+    local last = c.picked[#c.picked]
+    if last and (SPOT[last].region or last:find("^PADPADDLE")) then
+        c.set[last] = nil
+        table.remove(c.picked)
+    end
+    c.double = nil
+    c.cursor = key
+    if not c.set[key] then
+        c.picked[#c.picked + 1] = key
+        c.set[key] = true
+    end
     self:ComposeSave()
     menu.Render()
 end
@@ -1621,12 +1676,20 @@ function P:Render()
         end
     end
 
+    -- (the drawing of the controller in hand: the Steam Controller's, or the usual one)
+    local steam = SteamArt()
+    if f.art.steam ~= steam then
+        f.art.steam = steam
+        f.art.tex:SetTexture(TEX .. (steam and "ic_controller_steam" or "ic_controller"))
+        self:Layout()
+    end
     -- The buttons: the one picked lit, marks for what is on each
     for _, s in ipairs(SPOTS) do
         local key, b = s.key, f.spots[s.key]
         b:SetShown(Visible(s))
-        -- (View under Steam Input: drawn at the Create button, at its size)
-        if key == "PADBACK" then
+        -- (each where the drawing in use has it: View under Steam Input at the Create button, every
+        -- button on the Steam Controller's drawing; at its size there)
+        do
             local x, y, size = Pos(s)
             local scale = size / (s.size or 30)
             b:SetScale(scale)

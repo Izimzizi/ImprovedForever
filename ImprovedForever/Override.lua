@@ -175,7 +175,9 @@ function O.Apply()
         local key, macro = IF.Binds.DoubleKey(spec), O.Macro(action)
         if key and macro and O.NeedsSingle(spec) then
             local held, pressed = IF.Binds.Parse(spec)
-            O.watched[#O.watched + 1] = { key = key, held = held, pressed = pressed, macro = macro, onDown = onDown }
+            -- (watched on the key it comes as: a Steam Controller's back button's, Pad.lua)
+            O.watched[#O.watched + 1] = { key = key, held = held, pressed = IF.PressKey(pressed), macro = macro,
+                onDown = onDown }
         end
     end
     for key, m in pairs(macros) do

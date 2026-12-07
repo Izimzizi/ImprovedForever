@@ -167,9 +167,14 @@ function touch.FingerPosition()
 end
 
 -- The corner a key stands for (Steam Input's four keys, CORNER_KEYS), when the keys are in use, else nil
+-- Steam Input's corner keys are in use: /if cornerkeys, or the Steam Controller (2026), whose left
+-- trackpad sends them (Pad.lua)
+function touch.KeysOn()
+    return IF.db ~= nil and (touch.GetSettings().cornerKeys == true or IF.SteamController())
+end
+
 function touch.CornerOfKey(key)
-    local settings = IF.db and touch.GetSettings()
-    if not (settings and (settings.cornerKeys or IF.PadStyle() == "Shapes")) then return nil end
+    if not (IF.db and (touch.KeysOn() or IF.PadStyle() == "Shapes")) then return nil end
     for region, k in pairs(touch.CORNER_KEYS) do
         if k == key or touch.CORNER_KEYS_NAV[region] == key then return region end
     end
@@ -179,7 +184,7 @@ end
 -- corner keys (/if cornerkeys, the General tab)
 function touch.HasCorners()
     if IF.PadStyle() == "Shapes" then return true end
-    return IF.db ~= nil and touch.GetSettings().cornerKeys == true
+    return touch.KeysOn()
 end
 
 -- The game's touchpad click (PADBACK) is the touchpad's: on a PlayStation pad only. Under Steam
@@ -504,6 +509,34 @@ end
 
 local focusOwner = CreateFrame("Frame")
 
+-- Steam Input's keys (the corners', and the Steam Controller's back buttons', Pad.lua) held on a
+-- button that does nothing, below our own bindings on them (not priority): with nothing of ours on
+-- one at the moment (a back button left free; the corners while a game window is open) the key
+-- would reach the game's default binding: numpad + / - zoom the minimap, Home / End (numpad 7 / 1
+-- with NumLock off) the camera
+local blockOwner = CreateFrame("Frame")
+local noop = CreateFrame("Button", "ImprovedForeverSteamKeyNoop")
+local BLOCK_PREFIXES = { "", "SHIFT-", "CTRL-", "ALT-", "CTRL-SHIFT-", "ALT-SHIFT-", "ALT-CTRL-", "ALT-CTRL-SHIFT-" }
+
+local function BlockSteamKeys()
+    ClearOverrideBindings(blockOwner)
+    local keys = {}
+    if touch.KeysOn() then
+        for region, key in pairs(touch.CORNER_KEYS) do
+            keys[#keys + 1] = key
+            keys[#keys + 1] = touch.CORNER_KEYS_NAV[region]
+        end
+    end
+    if IF.SteamController() then
+        for _, key in pairs(IF.PADDLE_KEYS) do keys[#keys + 1] = key end
+    end
+    for _, key in ipairs(keys) do
+        for _, prefix in ipairs(BLOCK_PREFIXES) do
+            SetOverrideBindingClick(blockOwner, false, prefix .. key, noop:GetName())
+        end
+    end
+end
+
 function touch.Apply()
     if IF.InCombat() then
         pending = true
@@ -557,6 +590,7 @@ function touch.Apply()
         if WorldMapFrame.ScrollContainer then click:SetFrameRef("map-scroll", WorldMapFrame.ScrollContainer) end
     end
     if IF.PeekMap then click:SetAttribute("ic-peek", IF.PeekMap.SNIPPET) end
+    BlockSteamKeys()
     ClearOverrideBindings(click)
     -- While the panel is open it owns the touchpad click (it picks the slot
     -- under the finger); it gives it back when it closes (BindEditor.lua).
@@ -573,8 +607,10 @@ function touch.Apply()
     local inGame = (IF.Binds.InGame() and free) or (IF.PeekMap and IF.PeekMap.IsPeeking())
     local shapes = IF.PadStyle() == "Shapes"
     local ours = settings.enabled ~= false and shapes and IF.Binds.PadOverrides()
-    local keys = settings.enabled ~= false and (shapes or settings.cornerKeys) and IF.Binds.PadOverrides()
-    if keys and not panelOpen and inGame then
+    local keys = settings.enabled ~= false and (shapes or touch.KeysOn()) and IF.Binds.PadOverrides()
+    -- (Steam Input's corner keys whatever is open: unlike the pad's own click they aren't the game's
+    -- way between its windows, so a corner toggles its window there too, as the window's own key does)
+    if keys and not panelOpen then
         for region, key in pairs(touch.CORNER_KEYS) do
             SetOverrideBindingClick(click, true, key, click:GetName(), region)
             SetOverrideBindingClick(click, true, touch.CORNER_KEYS_NAV[region], click:GetName(), region)
@@ -739,6 +775,7 @@ local function LogState(prefix)
             .. "/" .. (click:GetAttribute("ic-macro-" .. region) and "macro" or "no macro")
     end
     IF.Print(prefix .. " pad " .. Str(IF.PadStyle()) .. ", cornerkeys " .. Str(touch.GetSettings().cornerKeys)
+        .. ", steam controller " .. Str(IF.SteamController())
         .. ", in game " .. Str(IF.Binds.InGame()) .. ", windows " .. Str(WindowsShown()) .. ", cursor "
         .. Str(touch.CursorUp()) .. ", ui focus " .. Str(_G.GamepadMode and GamepadMode.FrameControlsManager
             and GamepadMode.FrameControlsManager.isUIFocused) .. ", overrides " .. Str(IF.Binds.PadOverrides()))
@@ -751,7 +788,9 @@ function touch.StartKeyLog()
         logger:SetScript("OnKeyDown", function(_, key)
             if key:find("^PAD") and key ~= "PADBACK" then return end
             local region = touch.CornerOfKey(key)
+            local paddle = IF.PaddleOfKey(key)
             IF.Print("key " .. Str(key) .. (region and (" = " .. touch.REGION_LABELS[region]) or "")
+                .. (paddle and (" = back button " .. IF.ButtonName(paddle)) or "")
                 .. ", bound to " .. Str(GetBindingAction(key, true) ~= "" and GetBindingAction(key, true) or "nothing"))
         end)
         logger:SetScript("OnUpdate", function(self)
@@ -767,7 +806,8 @@ function touch.StartKeyLog()
     logger:Show()
     logger:EnableKeyboard(true)
     logger:SetPropagateKeyboardInput(true)
-    LogState("cornerkeys log: " .. LOG_FOR .. " s, press the touchpad's corners.")
+    LogState("cornerkeys log: " .. LOG_FOR .. " s, press the touchpad's corners"
+        .. (IF.SteamController() and " and the back buttons." or "."))
 end
 click:HookScript("PostClick", function(self, button, down)
     if touch.logging and self:GetAttribute("type") then

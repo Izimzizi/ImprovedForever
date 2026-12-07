@@ -174,6 +174,8 @@ function B.KeyOf(spec)
     if IF.Native and IF.Native.IsModifier(pressed) then return nil end
     if not pressed or pressed == "PADRSTICK" or ModifierOf(pressed) then return nil end
     if pressed == "PADBACK" and IF.PadStyle() == "Shapes" then return nil end
+    -- (a Steam Controller's back button: its key, Pad.lua)
+    pressed = IF.PressKey(pressed)
     if not held then return pressed end
     local prefix = B.ModPrefix(held)
     return prefix and (prefix .. pressed) or nil
@@ -187,6 +189,7 @@ function B.DoubleKey(spec)
     local held, pressed, double = B.Parse(spec)
     if not double or not pressed or pressed == "PADRSTICK" then return nil end
     if pressed == "PADBACK" and IF.PadStyle() == "Shapes" then return nil end
+    pressed = IF.PressKey(pressed)
     -- (several held: only as the modifiers they make)
     if held and held:find("+", 1, true) then
         local prefix = B.ModPrefix(held)

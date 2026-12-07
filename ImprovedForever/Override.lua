@@ -265,7 +265,7 @@ function O.ApplyKeys()
             b:SetAttribute("useOnKeyDown", onDown)
             b:SetAttribute("ic-single", macro)
             b:SetAttribute("ic-double", nil)
-            SetOverrideBindingClick(keyOwner, false, key, b:GetName(), "LeftButton")
+            SetOverrideBindingClick(keyOwner, true, key, b:GetName(), "LeftButton")
         end
     end
 end

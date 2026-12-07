@@ -185,7 +185,7 @@ ring:HookScript("OnHide", function()
 end)
 ring:HookScript("OnShow", function() afterCapture:Hide() end)
 -- (probes' logs, since removed)
-IF.OnLogin(function() IF.db.wheelLog, IF.db.releaseLog = nil, nil end)
+IF.OnLogin(function() IF.db.wheelLog, IF.db.releaseLog, IF.db.loginLog = nil, nil, nil end)
 
 local function SecureButton(name)
     local button = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate,SecureHandlerBaseTemplate")
@@ -821,6 +821,20 @@ ring:HookScript("OnShow", function()
 end)
 ring:HookScript("OnHide", RestoreAxisCVar)
 IF.OnLogin(RestoreAxisCVar)
+
+-- On a fresh start of the game the setting can read 1 (saved so) and still send no stick keys: the
+-- game applies it only when it changes (a /reload brought them back). Entering the world, a 1 is
+-- set to 0 and back, once a session, so it takes; a 0 changes anyway when a wheel opens.
+local axisKicked = false
+local axisKick = CreateFrame("Frame")
+axisKick:RegisterEvent("PLAYER_ENTERING_WORLD")
+axisKick:SetScript("OnEvent", function()
+    if axisKicked then return end
+    C_Timer.After(1, function()
+        if axisKicked or InCombatLockdown() or GetCVarSafe(AXIS_CVAR) ~= "1" then return end
+        if SetCVarSafe(AXIS_CVAR, "0") and SetCVarSafe(AXIS_CVAR, "1") then axisKicked = true end
+    end)
+end)
 
 ---------------------------------------------------------------------------
 -- Visuals (Forever's native radial menu art)

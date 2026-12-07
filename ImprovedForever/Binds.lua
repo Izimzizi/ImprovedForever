@@ -767,7 +767,7 @@ function B.ApplyKeys()
     ClearOverrideBindings(keyOwner)
     for _, def in ipairs(B.All()) do
         local spec = B.KeyBind(def)
-        if spec and not B.IsClick(spec) then SetOverrideBindingClick(keyOwner, false, spec, KeyButton(def), "LeftButton") end
+        if spec and not B.IsClick(spec) then SetOverrideBindingClick(keyOwner, true, spec, KeyButton(def), "LeftButton") end
     end
     if IF.Override and IF.Override.ApplyKeys then IF.Override.ApplyKeys() end
 end

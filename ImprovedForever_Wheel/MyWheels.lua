@@ -376,7 +376,9 @@ function MW.ApplyWheelKeys()
     for spec, ringKey in pairs(MW.WheelKeys()) do
         local key = IF.Binds.KeyOf(spec)
         if key and _G["ImprovedForeverWheel_" .. ringKey] and not MW.Hidden(ringKey) then
-            SetOverrideBindingClick(keyOwner, false, key, "ImprovedForeverWheel_" .. ringKey, "LeftButton")
+            -- (with priority: over the no-op that keeps a Steam Controller's back button key from its
+            -- default binding, Touchpad.lua, also a plain override, which would win whenever it was set later)
+            SetOverrideBindingClick(keyOwner, true, key, "ImprovedForeverWheel_" .. ringKey, "LeftButton")
         end
     end
 end

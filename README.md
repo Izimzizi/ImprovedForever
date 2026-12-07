@@ -44,7 +44,9 @@ the core, **Improved Forever**:
 ## Features
 
 - **Wheels** on R3 combos, laid out like the game's radial menu. Built in: **Quest Items** and
-  **Consumables** (each fills itself from your bags) and **Emotes**. Make wheels of your own, mixing
+  **Consumables** (each fills itself from your bags), **Emotes** and **Ping** (on an R3 combo, the game's
+  ping wheel: tap for its ping, hold and flick the right stick for Attack, Warning, On My Way or Assist,
+  in combat too). Make wheels of your own, mixing
   spells, items, macros, emotes and chat phrases you add (D-pad up / down picks a phrase's channel on
   the wheel), or a shaman's totems, or a trinket swap. Aim with the right stick.
 - **Recent action slot** on R3, placed in Edit Mode.
@@ -120,6 +122,42 @@ The layout is Steam's stock PS5 gamepad one with only the touchpad changed. Nump
 are taken by the addon in the world while it runs. Each half of the pad has four areas
 (top, right, bottom, left), so a click near the middle of a half can land in the other corner
 of that half.
+
+## Steam Controller (2026)
+
+With Steam Input the game sees the Steam Controller as an Xbox pad, which has no trackpads or
+back buttons. The layout in
+[`docs/steam-input/ImprovedForever_SteamController.vdf`](docs/steam-input/ImprovedForever_SteamController.vdf)
+sends them as keys, which Improved Forever takes as those buttons:
+
+- **Left trackpad:** a click in its top left / top right / bottom left / bottom right sends numpad
+  **7 / 9 / 1 / 3**: the touchpad corners.
+- **Back buttons:** L4 / L5 / R4 / R5 send numpad **/ - * +**.
+- **Right trackpad:** the mouse, its click a left click. Everything else is the stock gamepad.
+
+1. Copy the `.vdf` into Steam's templates folder as `controller_triton_improvedforever.vdf` and
+   restart Steam. On Windows (from this repo's folder):
+   ```powershell
+   Copy-Item docs\steam-input\ImprovedForever_SteamController.vdf "${env:ProgramFiles(x86)}\Steam\controller_base\templates\controller_triton_improvedforever.vdf"
+   ```
+   On SteamOS / Linux the folder is `~/.steam/steam/controller_base/templates/`.
+2. In the WoW shortcut's Controller Settings, Browse Configs, Templates: apply
+   *Improved Forever: Steam Controller*, then restart the game.
+3. In game, turn on **Steam Controller (2026)** (`/if`, General tab). The Bindings tab then draws
+   this controller, with its back buttons and the left trackpad's corners.
+4. Check the keys arrive: type `/if cornerkeys log` and press the corners and back buttons; each
+   prints what it stands for in the chat for 30 seconds.
+
+Bind a back button like any other button in the Bindings tab: pick a card, then press the back
+button (or pick it on the drawing). With L1 / R1 / L2 / R2 it works as they do on the other
+buttons: as the modifiers the game makes of them. While this is on, the addon holds numpad
+7 / 9 / 1 / 3 (and Home / Page Up / End / Page Down, what they become with NumLock off) and
+numpad / - * +, with or without Shift / Ctrl / Alt. A back button or corner with nothing on it does
+nothing, instead of reaching the game's own bindings on those keys (the minimap and camera zoom).
+
+The layout hasn't been tried on the controller yet. If a corner fires when the trackpad is only
+touched, not clicked, set the left trackpad's touch menu to *Activate With: Button Click* in
+Steam's controller settings.
 
 ## Development
 

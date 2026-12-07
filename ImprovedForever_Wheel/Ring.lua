@@ -375,6 +375,23 @@ local AIM_SNIPPET = [[
             ring:SetAttribute("ic-sticky", pick)
         end
         ring:SetAttribute("ic-dir-" .. button, down and true or nil)
+        -- (a quick flick's press can read the stick barely moved, and in combat nothing else tracks it: the
+        -- slot then comes from the directions held, 1 at the top and clockwise)
+        if down and not pick then
+            local x = (ring:GetAttribute("ic-dir-PADRSTICKRIGHT") and 1 or 0)
+                - (ring:GetAttribute("ic-dir-PADRSTICKLEFT") and 1 or 0)
+            local y = (ring:GetAttribute("ic-dir-PADRSTICKUP") and 1 or 0)
+                - (ring:GetAttribute("ic-dir-PADRSTICKDOWN") and 1 or 0)
+            local slot
+            if y > 0 then
+                slot = x > 0 and 2 or x < 0 and 8 or 1
+            elseif y < 0 then
+                slot = x > 0 and 4 or x < 0 and 6 or 5
+            else
+                slot = x > 0 and 3 or x < 0 and 7 or nil
+            end
+            if slot then ring:SetAttribute("ic-sticky", slot) end
+        end
         local held = false
         for _, key in ipairs(newtable("PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT")) do
             if ring:GetAttribute("ic-dir-" .. key) then held = true end

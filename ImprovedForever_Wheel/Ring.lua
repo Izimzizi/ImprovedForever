@@ -361,12 +361,9 @@ end
 -- Stick directions (as keys): move the sticky pick. A key going down means
 -- the stick just left the middle; a key coming up means it is springing
 -- back, so only a firm reading counts then.
-local aim = SecureButton("ImprovedForeverRingAim")
-aim:RegisterForClicks("AnyDown", "AnyUp")
--- (its action, when it has one, is done on the key's release whatever ActionButtonUseKeyDown says:
--- "Use on release", below)
-aim:SetAttribute("useOnKeyDown", false)
-SecureHandlerWrapScript(aim, "OnClick", aim, [[
+-- A button for each direction: one button for all four got only one release
+-- when two were down together (a diagonal), the other was lost.
+local AIM_SNIPPET = [[
     self:SetAttribute("type", nil)
     local ring = self:GetFrameRef("ring")
     if ring:GetAttribute("ic-waiting") then ring:RunAttribute("ic-take-pad") end
@@ -377,11 +374,14 @@ SecureHandlerWrapScript(aim, "OnClick", aim, [[
         if pick then
             ring:SetAttribute("ic-sticky", pick)
         end
-        -- "Use on release" (the Wheels settings): the stick let go of, the slot it pointed at is used, as the
-        -- game's own wheel does. Any direction's release with the stick back in counts: a diagonal presses
-        -- two but releases only one (seen in game), while turning round the rim it reads far out (0.42: 0.65
-        -- of full tilt, squared)
-        if not down and not ring:RunAttribute("ic-pick-body", 0.42) and (ring:GetAttribute("ic-release") or 0) == 1 then
+        ring:SetAttribute("ic-dir-" .. button, down and true or nil)
+        local held = false
+        for _, key in ipairs(newtable("PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT")) do
+            if ring:GetAttribute("ic-dir-" .. key) then held = true end
+        end
+        -- "Use on release" (the Wheels settings): the stick let go of (no direction held any more), the slot
+        -- it pointed at is used, as the game's own wheel does
+        if not down and not held and (ring:GetAttribute("ic-release") or 0) == 1 then
             local sticky = ring:GetAttribute("ic-sticky")
             if sticky then
                 local key = ring:GetAttribute("ic-active")
@@ -427,7 +427,15 @@ SecureHandlerWrapScript(aim, "OnClick", aim, [[
         end
     end
     return false
-]])
+]]
+for _, key in ipairs({ "PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT" }) do
+    local aim = SecureButton("ImprovedForeverRingAim" .. key)
+    aim:RegisterForClicks("AnyDown", "AnyUp")
+    -- (its action, when it has one, is done on the key's release whatever ActionButtonUseKeyDown says:
+    -- "Use on release", above)
+    aim:SetAttribute("useOnKeyDown", false)
+    SecureHandlerWrapScript(aim, "OnClick", aim, AIM_SNIPPET)
+end
 
 -- D-pad up / down: step the pick round the ring; while a chat phrase is
 -- picked, the channel it's said on ("ic-channel": 1 each one's own, then
@@ -613,13 +621,16 @@ SecureHandlerWrapScript(ring, "OnShow", ring, [[
         self:SetBindingClick(true, modifier .. "PADDLEFT", "ImprovedForeverRingPage", "PADDLEFT")
         self:SetBindingClick(true, modifier .. "PADDRIGHT", "ImprovedForeverRingPage", "PADDRIGHT")
         for _, key in ipairs(newtable("PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT")) do
-            self:SetBindingClick(true, modifier .. key, "ImprovedForeverRingAim", key)
+            self:SetBindingClick(true, modifier .. key, "ImprovedForeverRingAim" .. key, key)
         end
     end
 ]])
 SecureHandlerWrapScript(ring, "OnHide", ring, [[
     self:ClearBindings()
     self:SetAttribute("ic-waiting", nil)
+    for _, key in ipairs(newtable("PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT")) do
+        self:SetAttribute("ic-dir-" .. key, nil)
+    end
 ]])
 
 -- Out of combat a held shoulder is taken as soon as it's let go, not only

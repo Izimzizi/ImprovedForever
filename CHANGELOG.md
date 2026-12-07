@@ -1,5 +1,11 @@
 # Changelog
 
+## Immersion 0.16.0
+
+- New: nameplates: a gold "!" before the name of a mob that is part of a quest in your log (Quest mark, Top tab).
+- New: nameplates: "Health line only in combat": a mob's health line shows only while it fights or is your target.
+- New: a PvP badge left of the target's name while it is flagged (PvP flag, Target section).
+
 ## Junk 0.8.2
 
 - New: "Keep for quests to come" (Junk tab). Off: an item for a quest you can still do but haven't taken yet can be junk or sold; its note still names the quest.

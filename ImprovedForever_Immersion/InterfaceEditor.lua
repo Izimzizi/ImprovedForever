@@ -123,6 +123,13 @@ local ITEMS = {
             .. "left and stacks, filled by the game's own aura list (so they show in a fight too).",
     }, Toggle("targetAuras", "Target buffs and debuffs", function() IN.TargetAuras.Apply() end)),
     Item({
+        key = "pvpFlag", group = "top", section = "Target", label = "PvP flag",
+        tip = "A small PvP badge (the faction's, or the free-for-all one) left of the target's name while it is "
+            .. "flagged for PvP.",
+    }, Toggle("pvpFlag", "PvP flag", function()
+        if IN.UnitFrames.target and IN.UnitFrames.target.Refresh and UnitExists("target") then IN.UnitFrames.target:Refresh() end
+    end)),
+    Item({
         key = "castRange", group = "top", section = "Target", label = "Target range",
         tip = "Out of reach of your longest-range harmful spell, the target's portrait turns grey and its "
             .. "health line faint.",
@@ -177,6 +184,15 @@ local ITEMS = {
         tip = "The same for other players' nameplates: the name alone, without the health line and the "
             .. "level circle. Needs the nameplates on.",
     }, Toggle("nameplateHideBarPlayers", "Hide player nameplate health bar", function() IN.Nameplates.Apply() end)),
+    Item({
+        key = "nameplateQuestMark", group = "top", section = "Nameplates", label = "Quest mark",
+        tip = "A gold \"!\" before the name of a mob that is part of a quest in your log. Needs the nameplates on.",
+    }, Toggle("nameplateQuestMark", "Quest mark", function() IN.Nameplates.Apply() end)),
+    Item({
+        key = "nameplateBarCombatOnly", group = "top", section = "Nameplates", label = "Health line only in combat",
+        tip = "Shows a mob's health line only while it fights (or when it is your target); out of combat, the "
+            .. "name alone. Needs the nameplates on.",
+    }, Toggle("nameplateBarCombatOnly", "Health line only in combat", function() IN.Nameplates.Apply() end)),
     Item({
         key = "nameplateFriendlyNPCs", group = "top", section = "Nameplates", label = "Friendly NPC nameplates",
         tip = "Plates over friendly NPCs (vendors, quest givers, guards) in the same look, instead of the "

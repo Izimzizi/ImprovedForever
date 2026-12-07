@@ -98,6 +98,10 @@ local function Build()
     p.mark:SetTexture(IF.TEX .. "ic_raid_marks")
     p.mark:SetSize(BADGE - 4, BADGE - 4)
     p.mark:Hide()
+    -- (a "!" left of the name: the mob is part of a quest in your log)
+    p.quest = HS.Text(p, HS.FONT, NAME_SIZE + 2, 1, 0.82, 0)
+    p.quest:SetText("!")
+    p.quest:Hide()
     -- (your combo points on your target's plate: five small gems in a row over its name; the same gems
     -- as the target header's, tools/make_combo_gem.py)
     p.combo = {}
@@ -250,6 +254,24 @@ local function Mark(p, unit)
     end
 end
 
+-- A "!" before the name of a mob that is part of a quest of yours (the game's own answer; a secret one: none)
+local function QuestMark(p, unit)
+    local on = false
+    if IN.Settings().nameplateQuestMark ~= false then
+        local log = C_QuestLog
+        if log and log.UnitIsRelatedToActiveQuest then
+            local ok, related = pcall(log.UnitIsRelatedToActiveQuest, unit)
+            on = ok and not Secret(related) and related == true
+        end
+    end
+    p.quest:SetShown(on)
+    if on then
+        local width = p.name:GetStringWidth() or 0
+        p.quest:ClearAllPoints()
+        p.quest:SetPoint("RIGHT", p.name, "CENTER", -width / 2 - 3, 0)
+    end
+end
+
 -- The combo gems over a plate's name: only on your target's, as many as you have
 local function Combo(p, unit)
     local n = unit and UnitIsUnit(unit, "target") and IN.ComboCount and IN.ComboCount() or 0
@@ -368,6 +390,7 @@ local function Refresh(p)
     local target = Flag(IsTarget, unit)
     Try(p.name.SetText, p.name, IN.DisplayName(unit))
     Mark(p, unit)
+    QuestMark(p, unit)
     p.comboN = nil
     Combo(p, unit)
     if Flag(UnitIsDeadOrGhost, unit) then
@@ -385,6 +408,11 @@ local function Refresh(p)
         -- (a mob you can attack keeps its line, a friendly NPC loses it)
         local mob = Flag(function(u) return UnitCanAttack("player", u) end, unit)
         hide = (not mob) and set.nameplateHideBar ~= false
+    end
+    -- (only while it fights: in combat with you or anyone, or your target)
+    if not hide and set.nameplateBarCombatOnly == true and not target
+        and not Flag(UnitAffectingCombat, unit) then
+        hide = true
     end
     local showBar = not hide
     p.bar:SetShown(showBar)
@@ -623,7 +651,8 @@ events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 events:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 events:RegisterEvent("PLAYER_TARGET_CHANGED")
 events:RegisterEvent("RAID_TARGET_UPDATE")
-for _, e in ipairs({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_COMBO_POINTS" }) do
+for _, e in ipairs({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_COMBO_POINTS", "QUEST_LOG_UPDATE",
+    "UNIT_QUEST_LOG_CHANGED", "UNIT_FLAGS", "UNIT_THREAT_LIST_UPDATE" }) do
     pcall(events.RegisterEvent, events, e)
 end
 -- (casts: any unit's, the ones with a plate of ours kept)
@@ -642,6 +671,12 @@ events:SetScript("OnEvent", function(_, event, unit)
                 if a.ours then Safe(Combo, a.ours, u) end
             end
         end
+        return
+    end
+    -- (one plate's combat state)
+    if event == "UNIT_FLAGS" or event == "UNIT_THREAT_LIST_UPDATE" then
+        local a = unit and active[unit]
+        if a and a.ours and IN.Settings().nameplateBarCombatOnly == true then Safe(Refresh, a.ours) end
         return
     end
     local onCast = CAST_EVENTS[event]

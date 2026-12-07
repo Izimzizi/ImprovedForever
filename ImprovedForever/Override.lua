@@ -153,16 +153,31 @@ function O.Apply()
     pending = false
     ClearOverrideBindings(owner)
     if IF.WandShoot then IF.WandShoot.Bind(nil) end
-    -- Only while the game has the gamepad's focus (Binds.lua), and the switch is on
-    if not IF.Binds.PadOverrides() then wipe(O.watched) end
-    if not IF.Binds.InGame() or not IF.Binds.PadOverrides() then return end
+    -- Only while the game has the gamepad's focus (Binds.lua), and the switch is on. A Steam
+    -- Controller's back button alone is the exception (its key isn't one of the game's ways round
+    -- its windows): it stays bound with a window open, so a button that opened the bags closes
+    -- them again, as the corners do (Touchpad.lua).
+    if not IF.Binds.PadOverrides() then
+        wipe(O.watched)
+        return
+    end
+    local inGame = IF.Binds.InGame()
+    if not inGame and not IF.SteamController() then
+        wipe(O.watched)
+        return
+    end
+    local function Allowed(spec)
+        if inGame then return true end
+        local held, pressed, double = IF.Binds.Parse(spec)
+        return not held and not double and IF.PADDLE_KEYS[pressed] ~= nil
+    end
     -- Fires on the press or the release, as the game's action buttons do
     local get = C_CVar and C_CVar.GetCVar or GetCVar
     local onDown = get and get("ActionButtonUseKeyDown") ~= "0"
     -- Per key bound: its single and double press's macros
     local macros = {}
     for spec, action in pairs(O.Settings()) do
-        local key, macro = O.BindingKey(spec), O.Macro(action)
+        local key, macro = Allowed(spec) and O.BindingKey(spec), O.Macro(action)
         if key and macro then
             local _, _, double = IF.Binds.Parse(spec)
             macros[key] = macros[key] or {}
@@ -172,7 +187,7 @@ function O.Apply()
     -- A double press without a single one of ours: watched (below)
     wipe(O.watched)
     for spec, action in pairs(O.Settings()) do
-        local key, macro = IF.Binds.DoubleKey(spec), O.Macro(action)
+        local key, macro = inGame and IF.Binds.DoubleKey(spec), O.Macro(action)
         if key and macro and O.NeedsSingle(spec) then
             local held, pressed = IF.Binds.Parse(spec)
             -- (watched on the key it comes as: a Steam Controller's back button's, Pad.lua)
@@ -202,6 +217,7 @@ function O.Apply()
     -- Square with a wand: shoot instead of the melee swing (WandShoot.lua),
     -- bound only while an enemy is targeted, unless the player set an
     -- action of their own on it
+    if not inGame then return end
     local wand, layers
     if IF.WandShoot then wand, layers = IF.WandShoot.Macro() end
     local square = O.BindingKey("PAD3")

@@ -2,7 +2,8 @@
 
 ## Core 0.22.0
 
-- New: Steam Controller (2026) support (General tab), with a Steam Input layout in `docs/steam-input` (see the README). The left trackpad's corners are the touchpad corners, and the four back buttons (L4 / L5 / R4 / R5) can be bound like any other button: on the Bindings tab's drawing of this controller, or by pressing them while binding.
+- New: Steam Controller (2026) support (General tab), with a Steam Input layout in `docs/steam-input` (see the README). The left trackpad's corners are the touchpad corners, and the four back buttons (L4 / L5 / R4 / R5) can be bound like any other button: on the Bindings tab's drawing of this controller, or by pressing them while binding. An action on a back button alone also works while a window is open, so the button that opened the bags or the map closes them again.
+- New: "Main Menu" (Bindings tab, Other): put the game's Main Menu wheel, the Options button's, on any button, a back button included. Pressed again, it closes it.
 
 ## Wheel 0.14.0
 

@@ -102,8 +102,8 @@ Asked on the project pages' comments; thread ID in brackets. Not promised unless
 - **Healer Immersion** (`100065086`, `100011113`, `8742984`, `8730103`): healing prediction on the
   party cards, a bigger health bar or the portrait off, party frame size, a better way to pick
   members. Healing prediction was "noted" publicly (`8733453`).
-- **Totem bar on the Immersion bar** (`100035270`, `8730103`): "noted" publicly. The Wheel has a
-  Totems preset already.
+- **Totem bar on the Immersion bar** (`100035270`, `8730103`): "noted" publicly. A Wheel can hold
+  the totem spells for now; a ready-made Totems wheel is "Wheel presets: totems" above.
 - **Auction**: a search box and sort by highest (`100019424`), the price spread of the listings
   ("5 at 3s, 50 at 6s...", `8740124`), the item tooltip overlapping the window (`100004180`),
   data from Auctionator / TSM so the AH isn't scanned twice (`8758493`: needs their API).

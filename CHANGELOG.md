@@ -2,11 +2,14 @@
 
 ## Core 0.22.0
 
-- New: Steam Controller (2026) support (General tab), with a Steam Input layout in `docs/steam-input` (see the README). The left trackpad's corners are the touchpad corners, and the four back buttons (L4 / L5 / R4 / R5) can be bound like any other button: on the Bindings tab's drawing of this controller, or by pressing them while binding.
+- New: Steam Controller (2026) support (General tab), with a Steam Input layout in `docs/steam-input` (see the README). The left trackpad's corners are the touchpad corners, and the four back buttons (L4 / L5 / R4 / R5) can be bound like any other button: on the Bindings tab's drawing of this controller, or by pressing them while binding. An action on a back button alone also works while a window is open, so the button that opened the bags or the map closes them again.
+- New: "Main Menu" (Bindings tab, Other): put the game's Main Menu wheel, the Options button's, on any button, a back button included. Pressed again, it closes it.
 
 ## Wheel 0.14.0
 
 - New: a Ping wheel, to put on an R3 combo (Bindings tab, Wheels), drawn as the game's own ping wheel, where you point. Tap the button for the ping the game picks; hold it a moment and the wheel opens and stays open: flick the right stick to Attack, Warning, On My Way or Assist, letting go of the stick sends it; the camera stays still meanwhile, so the ping lands on what you aimed at. Circle or the button again closes it. Works in combat, alongside wheels on other R3 combos.
+- Fixed: right after starting the game, "Use on release" did nothing on any wheel until a /reload (the game didn't send the stick's directions yet).
+- Fixed: a wheel on a Steam Controller back button (L4...) didn't open right after starting the game until a /reload.
 - Fixed: a wheel on a combo whose button the game doesn't make a modifier (RT + R3, L1 + R3) took R3 alone from the game's ping. Out of combat R3 is now the game's again, taken only while that button is held or a wheel is open. In combat it stays taken while such a combo has a wheel.
 
 ## Immersion 0.16.0

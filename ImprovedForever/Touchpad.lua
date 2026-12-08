@@ -627,6 +627,16 @@ function touch.Apply()
     ClearOverrideBindings(focusOwner)
     local focusSpec = IF.db and IF.db.focusKey
     local focusKey = focusSpec and IF.Binds.KeyOf(focusSpec)
+    -- (and one for the game's Main Menu wheel, the Options button's: its own command, OPENRADIAL,
+    -- so the game opens it untainted. A Steam Controller's back button alone stays bound while
+    -- the wheel or a window has the focus, so the same button closes it, as Override.lua's)
+    local menuSpec = IF.db and IF.db.mainMenuKey
+    local menuKey = menuSpec and IF.Binds.KeyOf(menuSpec)
+    if menuKey and not panelOpen and IF.Binds.PadOverrides() then
+        local held, pressed, double = IF.Binds.Parse(menuSpec)
+        local paddle = not held and not double and IF.SteamController() and IF.PADDLE_KEYS[pressed] ~= nil
+        if IF.Binds.InGame() or paddle then SetOverrideBinding(focusOwner, true, menuKey, "OPENRADIAL") end
+    end
     if focusKey and not panelOpen and IF.Binds.InGame() and IF.Binds.PadOverrides() then
         local ok, command = pcall(GetBindingAction, KEY, false)
         SetOverrideBinding(focusOwner, true, focusKey, ok and command and command ~= "" and command or "TOGGLEUIFOCUS")
@@ -752,6 +762,24 @@ B.Add({
     end,
     reset = function()
         IF.db.focusKey = nil
+        IF.Touch.Apply()
+    end,
+})
+
+-- A button of the player's own for the game's Main Menu wheel (the Options button's), e.g. a
+-- Steam Controller's back button
+B.Add({
+    id = "mainmenu", label = "Main Menu", group = "Other", tab = "bindings",
+    icon = "gamepad-radial-icon-gamemenu", context = "world", order = 34,
+    tip = "Opens the game's Main Menu wheel, as the Options button does; pressed again, closes it.",
+    accepts = function(spec) return B.Overridable(spec) end,
+    specs = function() return IF.db.mainMenuKey and B.One(IF.db.mainMenuKey) or {} end,
+    set = function(spec)
+        IF.db.mainMenuKey = spec
+        IF.Touch.Apply()
+    end,
+    reset = function()
+        IF.db.mainMenuKey = nil
         IF.Touch.Apply()
     end,
 })
